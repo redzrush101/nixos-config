@@ -29,6 +29,7 @@
       "plugdev"
       "dialout"
       "kvm"
+      "gamemode"
     ];
   };
 }
