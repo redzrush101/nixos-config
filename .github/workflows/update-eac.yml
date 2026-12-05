@@ -1,0 +1,49 @@
+name: update-eac
+
+on:
+  schedule:
+    # Daily after upstream eac-services-nix refreshes its own pin.
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-eac
+  cancel-in-progress: true
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: cachix/install-nix-action@v32
+      - uses: cachix/cachix-action@v18
+        with:
+          name: redzrush101-nixos-config
+          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
+
+      - name: Refresh Epic EAC binary pin
+        run: nix run --inputs-from . nixpkgs#python3 -- scripts/update-eac.py
+
+      - name: Update easyanticheat-eos module input
+        run: nix flake update easyanticheat-eos
+
+      - name: Evaluate the flake
+        run: nix flake check --no-build
+
+      - name: Build the EAC service
+        run: nix build .#nixosConfigurations.yassin-nixos.config.services.easyanticheat-eos.package --no-link
+
+      - name: Commit changes
+        run: |
+          if git diff --quiet; then
+            echo "No EAC updates"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add flake.lock pkgs/easyanticheat-eos/version.json
+          git commit -m "chore: update easyanticheat-eos"
+          git push

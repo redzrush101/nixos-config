@@ -24,6 +24,16 @@ GitHub release. `.github/workflows/update-packages.yml` refreshes both weekly
 and pushes the built packages to the `redzrush101-nixos-config` Cachix cache.
 Run `./scripts/update-packages.sh` to update them manually.
 
+The Easy Anti-Cheat service binary uses a rolling Epic URL, so
+`.github/workflows/update-eac.yml` refreshes that pin daily.
+
+## Gaming (EAC)
+
+`modules/nixos/gaming/eac.nix` enables the CachyOS EAC kernel and signed
+systemd-boot. The CachyOS CA is staged in sbctl's custom db, and a boot-time
+oneshot appends it to the firmware db if it is missing (only `db` is changed;
+PK/KEK and Microsoft keys are preserved).
+
 ## SSH
 
 OpenSSH is disabled. Use Tailscale SSH:

@@ -1,0 +1,6 @@
+{
+  "_comment": "Epic's Easy Anti-Cheat Linux service binary, sha256 in SRI form. The URL is a rolling 'latest', so the hash is the pin. Refreshed by scripts/update-eac.py and .github/workflows/update-eac.yml.",
+  "version": "0.1.7",
+  "url": "https://modules-cdn.eac-prod.on.epicgames.com/service/linux_x64/easyanticheat_eos_setup",
+  "sha256": "sha256-98oWSxibiBl+2KcEG65UMQ9R2FntJoU8g3A+G+jUWAw="
+}
