@@ -38,9 +38,8 @@
     shellAliases = {
       la = "ls -A";
       ll = "ls -alF";
-      nfu = "cd ~/Dokumente/nixos && nix flake update";
+      nfu = "nix flake update --flake \"$NH_FLAKE\"";
       nhs = "nh os switch";
-      nrs = "sudo nixos-rebuild switch --flake ~/Dokumente/nixos#yassin-nixos";
       cliproxyapi = "cli-proxy-api";
     };
 

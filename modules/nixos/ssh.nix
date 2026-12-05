@@ -1,3 +1,5 @@
+{ username, ... }:
+
 {
   # Key-only SSH. Keep the firewall open for direct LAN access; if you only
   # use Tailscale, set openFirewall = false and connect over tailscale0.
@@ -8,7 +10,7 @@
       PermitRootLogin = "no";
       PasswordAuthentication = false;
       KbdInteractiveAuthentication = false;
-      AllowUsers = [ "yassin" ];
+      AllowUsers = [ username ];
     };
   };
 }

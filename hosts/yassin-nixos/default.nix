@@ -1,4 +1,4 @@
-{ ... }:
+{ hostname, ... }:
 
 {
   imports = [
@@ -13,6 +13,6 @@
     ../../modules/nixos/tailscale.nix
   ];
 
-  networking.hostName = "yassin-nixos";
+  networking.hostName = hostname;
   system.stateVersion = "26.11";
 }

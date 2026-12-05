@@ -1,3 +1,5 @@
+{ username, ... }:
+
 {
   imports = [
     ./apps/ai.nix
@@ -10,8 +12,8 @@
   ];
 
   home = {
-    username = "yassin";
-    homeDirectory = "/home/yassin";
+    inherit username;
+    homeDirectory = "/home/${username}";
     stateVersion = "26.11";
   };
 }

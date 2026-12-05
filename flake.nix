@@ -35,10 +35,12 @@
     let
       system = "x86_64-linux";
       hostname = "yassin-nixos";
+      username = "yassin";
     in
     {
       nixosConfigurations.${hostname} = nixpkgs.lib.nixosSystem {
         inherit system;
+        specialArgs = { inherit hostname username; };
         modules = [
           inputs.nixos-hardware.nixosModules.gigabyte-b550
           inputs.cachyos.nixosModules.cachyos-eac
@@ -53,9 +55,10 @@
             home-manager.useUserPackages = true;
             home-manager.backupFileExtension = "backup";
             home-manager.extraSpecialArgs = {
+              inherit username;
               llmAgentsPackages = inputs.llm-agents.packages.${system};
             };
-            home-manager.users.yassin = import ./modules/home;
+            home-manager.users.${username} = import ./modules/home;
           }
           ./hosts/${hostname}
         ];

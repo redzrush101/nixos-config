@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ pkgs, username, ... }:
 
 {
   # System zsh (Home Manager configures the interactive shell for yassin).
@@ -10,7 +10,7 @@
     plugdev = { };
   };
 
-  users.users.yassin = {
+  users.users.${username} = {
     isNormalUser = true;
     uid = 1000;
     description = "Yassin";
