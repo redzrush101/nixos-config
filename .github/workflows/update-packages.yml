@@ -2,7 +2,8 @@ name: update-packages
 
 on:
   schedule:
-    - cron: "23 4 * * *"
+    # Mondays at 04:23 UTC
+    - cron: "23 4 * * 1"
   workflow_dispatch:
 
 permissions:
