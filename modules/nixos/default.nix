@@ -1,6 +1,7 @@
 {
   imports = [
     ./boot.nix
+    ./flatpak.nix
     ./hardware.nix
     ./iloader.nix
     ./locale.nix

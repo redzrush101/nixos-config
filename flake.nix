@@ -38,6 +38,9 @@
       url = "github:NixOS/nixos-hardware/master";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
+    # Declarative Flatpak management, used for Sober.
+    nix-flatpak.url = "github:gmodena/nix-flatpak/?ref=v0.8.0";
   };
 
   outputs =
@@ -67,6 +70,7 @@
           inputs.cachyos.nixosModules.cachyos-eac
           inputs.cachyos.nixosModules.epic-eac
           inputs.easyanticheat-eos.nixosModules.default
+          inputs.nix-flatpak.nixosModules.nix-flatpak
           {
             nixpkgs.overlays = [
               inputs.cachyos.overlays.pinned
