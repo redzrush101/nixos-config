@@ -52,8 +52,9 @@
       hostname = "yassin-nixos";
       username = "yassin";
 
-      # Pin mtkclient to current upstream main instead of the nixpkgs release.
-      mtkclientOverlay = final: _prev: {
+      # Pin tools to upstream instead of the nixpkgs releases.
+      customPackagesOverlay = final: _prev: {
+        iloader = final.callPackage ./pkgs/iloader { };
         mtkclient = final.callPackage ./pkgs/mtkclient { };
       };
     in
@@ -69,7 +70,7 @@
           {
             nixpkgs.overlays = [
               inputs.cachyos.overlays.pinned
-              mtkclientOverlay
+              customPackagesOverlay
             ];
           }
           home-manager.nixosModules.home-manager
@@ -89,7 +90,10 @@
 
       formatter.${system} = nixpkgs.legacyPackages.${system}.nixfmt-tree;
 
-      packages.${system}.mtkclient = nixpkgs.legacyPackages.${system}.callPackage ./pkgs/mtkclient { };
+      packages.${system} = {
+        iloader = nixpkgs.legacyPackages.${system}.callPackage ./pkgs/iloader { };
+        mtkclient = nixpkgs.legacyPackages.${system}.callPackage ./pkgs/mtkclient { };
+      };
 
       checks.${system}.host = self.nixosConfigurations.${hostname}.config.system.build.toplevel;
     };
