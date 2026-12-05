@@ -55,7 +55,7 @@
             home-manager.extraSpecialArgs = {
               llmAgentsPackages = inputs.llm-agents.packages.${system};
             };
-            home-manager.users.yassin = import ./home;
+            home-manager.users.yassin = import ./modules/home;
           }
           ./hosts/${hostname}
         ];

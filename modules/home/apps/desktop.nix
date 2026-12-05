@@ -1,4 +1,4 @@
-{ pkgs, llmAgentsPackages, ... }:
+{ pkgs, ... }:
 
 let
   # Discord 1.0.170+ refuses to start ("Cannot find module 'discord_desktop_core'")
@@ -19,27 +19,13 @@ let
   };
 in
 {
-  home.packages =
-    (with pkgs; [
-      brave
-      heroic
-    ])
-    ++ [ discord ]
-    ++ (with llmAgentsPackages; [
-      antigravity-cli
-      cli-proxy-api
-      codex
-      herdr
-      opencode2
-    ]);
+  home.packages = with pkgs; [
+    brave
+    discord
+  ];
 
   programs.btop.enable = true;
   programs.ghostty.enable = true;
-
-  # Use nixpkgs' proton-ge-bin, which is updated with nixos-unstable.
-  # Heroic scans ~/.config/heroic/tools/proton.
-  home.file.".config/heroic/tools/proton/${pkgs.proton-ge-bin.version}".source =
-    pkgs.proton-ge-bin.steamcompattool;
 
   home.sessionVariables = {
     BROWSER = "brave";

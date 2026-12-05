@@ -2,18 +2,6 @@
   # No Xorg server: Plasma and SDDM run Wayland only.
   services.xserver.enable = false;
 
-  services.xserver.xkb = {
-    layout = "us";
-    variant = "intl";
-    model = "pc105";
-  };
-
-  environment.sessionVariables = {
-    XKB_DEFAULT_LAYOUT = "us";
-    XKB_DEFAULT_VARIANT = "intl";
-    XKB_DEFAULT_MODEL = "pc105";
-  };
-
   services.desktopManager.plasma6.enable = true;
 
   services.displayManager = {

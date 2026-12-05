@@ -4,15 +4,13 @@
   imports = [
     ./hardware-configuration.nix
     ./disks.nix
-    ../../modules/system/boot.nix
-    ../../modules/system/eac.nix
-    ../../modules/system/common.nix
-    ../../modules/system/hardware.nix
-    ../../modules/system/networking.nix
-    ../../modules/system/desktop.nix
-    ../../modules/system/services.nix
-    ../../modules/system/users.nix
-    ../../modules/system/packages.nix
+    ../../modules/nixos
+    ../../modules/nixos/desktop/keyboard.nix
+    ../../modules/nixos/desktop/plasma.nix
+    ../../modules/nixos/gaming/eac.nix
+    ../../modules/nixos/printing.nix
+    ../../modules/nixos/ssh.nix
+    ../../modules/nixos/tailscale.nix
   ];
 
   networking.hostName = "yassin-nixos";

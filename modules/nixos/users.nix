@@ -1,6 +1,11 @@
 { pkgs, ... }:
 
 {
+  # System zsh (Home Manager configures the interactive shell for yassin).
+  programs.zsh.enable = true;
+  environment.shells = [ pkgs.zsh ];
+  users.defaultUserShell = pkgs.zsh;
+
   users.groups = {
     networkmanager = { };
     scanner = { };

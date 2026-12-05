@@ -14,4 +14,6 @@
       powerOnBoot = true;
     };
   };
+
+  services.fstrim.enable = true;
 }
