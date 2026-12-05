@@ -30,7 +30,12 @@ jobs:
         run: ./scripts/update-packages.sh
 
       - name: Build updated packages
-        run: nix build .#mtkclient .#iloader --no-link
+        run: |
+          nix build \
+            .#mtkclient \
+            .#iloader \
+            .#nixosConfigurations.yassin-nixos.config.services.easyanticheat-eos.package \
+            --no-link
 
       - name: Commit changes
         run: |
