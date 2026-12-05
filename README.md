@@ -34,4 +34,6 @@ The local console password is managed with `passwd`.
 - DNS: Quad9 via DNS-over-TLS.
 - Disk: Btrfs with `zstd:3`; EFI at `/boot`; weekly fstrim.
 - Proton-GE for Heroic is linked from `proton-ge-bin`.
+- `mtkclient` (CLI `mtk`, GUI `mtk_gui`) runs without root; system udev rules
+  grant access to MediaTek BROM/preloader devices.
 - Run `gh auth login` after first login.

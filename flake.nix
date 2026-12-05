@@ -51,6 +51,11 @@
       system = "x86_64-linux";
       hostname = "yassin-nixos";
       username = "yassin";
+
+      # Pin mtkclient to current upstream main instead of the nixpkgs release.
+      mtkclientOverlay = final: _prev: {
+        mtkclient = final.callPackage ./pkgs/mtkclient { };
+      };
     in
     {
       nixosConfigurations.${hostname} = nixpkgs.lib.nixosSystem {
@@ -62,7 +67,10 @@
           inputs.cachyos.nixosModules.epic-eac
           inputs.easyanticheat-eos.nixosModules.default
           {
-            nixpkgs.overlays = [ inputs.cachyos.overlays.pinned ];
+            nixpkgs.overlays = [
+              inputs.cachyos.overlays.pinned
+              mtkclientOverlay
+            ];
           }
           home-manager.nixosModules.home-manager
           {
@@ -80,6 +88,8 @@
       };
 
       formatter.${system} = nixpkgs.legacyPackages.${system}.nixfmt-tree;
+
+      packages.${system}.mtkclient = nixpkgs.legacyPackages.${system}.callPackage ./pkgs/mtkclient { };
 
       checks.${system}.host = self.nixosConfigurations.${hostname}.config.system.build.toplevel;
     };
