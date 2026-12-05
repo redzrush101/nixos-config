@@ -18,8 +18,5 @@
       [KSecretD]
       Enabled=false
     '';
-
-    # Keep Brave out of the KWallet/Secret Service path entirely.
-    "brave-flags.conf".text = "--password-store=basic\n";
   };
 }
