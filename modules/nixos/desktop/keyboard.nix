@@ -1,18 +1,22 @@
 { ... }:
 
+let
+  layout = "us";
+  variant = "intl";
+  model = "pc105";
+in
 {
-  services.xserver.xkb = {
-    layout = "us";
-    variant = "intl";
-    model = "pc105";
-  };
+  services.xserver.xkb = { inherit layout variant model; };
 
-  environment.sessionVariables = {
-    XKB_DEFAULT_LAYOUT = "us";
-    XKB_DEFAULT_VARIANT = "intl";
-    XKB_DEFAULT_MODEL = "pc105";
-  };
-
-  # Use the XKB layout for the text consoles as well.
+  # Use the same XKB layout for the text consoles.
   console.useXkbConfig = true;
+
+  # System-wide Plasma/KWin default. A user can override this by creating
+  # ~/.config/kxkbrc, which is no longer managed by Home Manager.
+  environment.etc."xdg/kxkbrc".text = ''
+    [Layout]
+    LayoutList=${layout}
+    VariantList=${variant}
+    Use=true
+  '';
 }
