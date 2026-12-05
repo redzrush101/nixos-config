@@ -6,7 +6,13 @@
       dns = "systemd-resolved";
     };
 
-    firewall.enable = true;
+    firewall = {
+      enable = true;
+
+      # LocalSend: TCP transfers plus UDP multicast discovery.
+      allowedTCPPorts = [ 53317 ];
+      allowedUDPPorts = [ 53317 ];
+    };
   };
 
   # Quad9, encrypted system-wide with DNS-over-TLS. Using Quad9's IPs with

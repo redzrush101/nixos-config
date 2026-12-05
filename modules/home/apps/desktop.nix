@@ -11,6 +11,8 @@ in
   home.packages = [
     brave
     pkgs.discord
+    pkgs.localsend
+    pkgs.telegram-desktop
   ];
 
   programs.btop.enable = true;
