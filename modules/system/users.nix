@@ -29,6 +29,11 @@
       "kvm"
     ];
 
-    initialHashedPassword = "$6$B8lveYnpbjvCJHM/$yYxRrrG3JLxMBxZ0Gguf88yRQnkpubcMBxKFQib/WWeNjRB0YgsDihgk8lJhQMJ4RBqozDz1OPJynXHrJcmmD.";
+    # Passwordless SSH: this key is the only SSH credential. The local
+    # console password is managed imperatively with `passwd`; no password
+    # hash is committed to the repository.
+    openssh.authorizedKeys.keys = [
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIA7QWJ8325mbbtYWXw4CQNZMxykxj7eQcQWbNwXUf6tB yassin@yassin-nixos"
+    ];
   };
 }
