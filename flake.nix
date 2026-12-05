@@ -24,6 +24,9 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # Upstream recommends keeping llm-agents' own nixpkgs pin unless the
+    # system nixpkgs tracks current nixpkgs-unstable; this keeps its CI and
+    # binary cache usable.
     llm-agents.url = "github:numtide/llm-agents.nix";
 
     easyanticheat-eos = {
