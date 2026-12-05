@@ -1,6 +1,17 @@
 {
   description = "Yassin's NixOS configuration";
 
+  nixConfig = {
+    extra-substituters = [
+      "https://cache.numtide.com"
+      "https://cache.lantian.pub/lantian"
+    ];
+    extra-trusted-public-keys = [
+      "niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g="
+      "lantian:WVGO7vsRMSEN+h7Lp7kv6SAmrkEXgUGbbXm7jMDjBuQ="
+    ];
+  };
+
   inputs = {
     cachyos.url = "github:xddxdd/nix-cachyos-kernel";
 
@@ -28,6 +39,7 @@
 
   outputs =
     {
+      self,
       nixpkgs,
       home-manager,
       ...
@@ -64,20 +76,8 @@
         ];
       };
 
-      formatter.${system} =
-        let
-          inherit (nixpkgs.legacyPackages.${system}) nixfmt writeShellApplication;
-        in
-        writeShellApplication {
-          name = "nixfmt-project";
-          runtimeInputs = [ nixfmt ];
-          text = ''
-            if [ "$#" -eq 0 ]; then
-              mapfile -d "" -t files < <(find . -type f -name '*.nix' -not -path './.git/*' -print0)
-              exec nixfmt "''${files[@]}"
-            fi
-            exec nixfmt "$@"
-          '';
-        };
+      formatter.${system} = nixpkgs.legacyPackages.${system}.nixfmt-tree;
+
+      checks.${system}.host = self.nixosConfigurations.${hostname}.config.system.build.toplevel;
     };
 }
