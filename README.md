@@ -36,4 +36,6 @@ The local console password is managed with `passwd`.
 - Proton-GE for Heroic is linked from `proton-ge-bin`.
 - `mtkclient` (CLI `mtk`, GUI `mtk_gui`) runs without root; system udev rules
   grant access to MediaTek BROM/preloader devices.
+- `adb` and `fastboot` come from `android-tools`; systemd's uaccess rules grant
+  non-root access to Android devices.
 - Run `gh auth login` after first login.

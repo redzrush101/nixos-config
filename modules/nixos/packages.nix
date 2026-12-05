@@ -2,6 +2,8 @@
 
 {
   environment.systemPackages = with pkgs; [
+    # adb/fastboot; systemd >= 258 provides the non-root uaccess rules.
+    android-tools
     curl
     git
     vim
