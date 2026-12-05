@@ -26,7 +26,7 @@ nixos-rebuild build --flake .#yassin-nixos
 - `modules/nixos/` — reusable NixOS modules:
   - baseline: `nix`, `locale`, `hardware`, `networking`, `users`, `packages`
   - selected by the host: `desktop/plasma`, `desktop/keyboard`, `printing`,
-    `ssh`, `tailscale`, `gaming/eac`
+    `tailscale`, `gaming/eac`
 - `modules/home/` — Home Manager modules:
   - shell/git
   - `desktop/` XDG and KDE settings
@@ -44,14 +44,20 @@ The B550 suspend workaround is imported from
   and binary cache stay usable; following the system nixpkgs is only advised
   when that nixpkgs tracks current `nixpkgs-unstable`.
 
-## Security
+## SSH
 
-- SSH is key-only: `PasswordAuthentication = false`; the public key is in
-  `modules/nixos/users.nix`.
-- The local console password is managed imperatively with `passwd`; no password
-  hash is committed.
-- SSH is allowed only for `yassin`. To restrict it to Tailscale, set
-  `services.openssh.openFirewall = false` in `modules/nixos/ssh.nix`.
+OpenSSH is disabled. SSH is provided only by Tailscale:
+
+```bash
+ssh yassin@100.112.58.26
+```
+
+`services.tailscale.extraSetFlags = [ "--ssh" ]` enables Tailscale SSH
+declaratively. Access is controlled by the tailnet ACL; add an SSH rule there
+if Tailscale rejects the connection. Port 22 is not exposed by the host.
+
+The local console password is managed imperatively with `passwd`; no password
+hash is committed.
 
 ## Notes
 

@@ -9,7 +9,6 @@
     ../../modules/nixos/desktop/plasma.nix
     ../../modules/nixos/gaming/eac.nix
     ../../modules/nixos/printing.nix
-    ../../modules/nixos/ssh.nix
     ../../modules/nixos/tailscale.nix
   ];
 
