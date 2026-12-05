@@ -1,8 +1,7 @@
-{ inputs, ... }:
+{ ... }:
 
 {
   imports = [
-    inputs.nixos-hardware.nixosModules.gigabyte-b550
     ./hardware-configuration.nix
     ./disks.nix
     ../../modules/system/boot.nix

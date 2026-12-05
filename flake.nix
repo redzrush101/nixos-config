@@ -39,9 +39,8 @@
     {
       nixosConfigurations.${hostname} = nixpkgs.lib.nixosSystem {
         inherit system;
-        specialArgs = { inherit inputs; };
         modules = [
-          ./hosts/${hostname}
+          inputs.nixos-hardware.nixosModules.gigabyte-b550
           inputs.cachyos.nixosModules.cachyos-eac
           inputs.cachyos.nixosModules.epic-eac
           inputs.easyanticheat-eos.nixosModules.default
@@ -53,9 +52,12 @@
             home-manager.useGlobalPkgs = true;
             home-manager.useUserPackages = true;
             home-manager.backupFileExtension = "backup";
-            home-manager.extraSpecialArgs = { inherit inputs; };
+            home-manager.extraSpecialArgs = {
+              llmAgentsPackages = inputs.llm-agents.packages.${system};
+            };
             home-manager.users.yassin = import ./home;
           }
+          ./hosts/${hostname}
         ];
       };
 

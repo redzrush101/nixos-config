@@ -1,8 +1,6 @@
-{ inputs, pkgs, ... }:
+{ pkgs, llmAgentsPackages, ... }:
 
 let
-  system = pkgs.stdenv.hostPlatform.system;
-
   # Discord 1.0.170+ refuses to start ("Cannot find module 'discord_desktop_core'")
   # unless build_info.json points at the local modules. Fixed upstream in
   # https://github.com/NixOS/nixpkgs/pull/596428; drop this once nixpkgs includes it.
@@ -27,7 +25,7 @@ in
       heroic
     ])
     ++ [ discord ]
-    ++ (with inputs.llm-agents.packages.${system}; [
+    ++ (with llmAgentsPackages; [
       antigravity-cli
       cli-proxy-api
       codex
