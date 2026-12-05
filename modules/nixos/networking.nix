@@ -6,7 +6,6 @@
       dns = "systemd-resolved";
     };
 
-    wireless.iwd.enable = true;
     firewall.enable = true;
   };
 

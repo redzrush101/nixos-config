@@ -14,8 +14,4 @@
       };
     };
   };
-
-  # XWayland is kept for Proton/Heroic and Electron apps. The Plasma session
-  # itself and the SDDM greeter are Wayland-only.
-  programs.xwayland.enable = true;
 }
