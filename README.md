@@ -20,7 +20,8 @@ sudo nixos-rebuild switch --flake ~/Dokumente/nixos#yassin-nixos
 ## Updates
 
 `pkgs/mtkclient` follows upstream `main`; `pkgs/iloader` follows the latest
-GitHub release. `.github/workflows/update-packages.yml` refreshes both weekly.
+GitHub release. `.github/workflows/update-packages.yml` refreshes both weekly
+and pushes the built packages to the `redzrush101-nixos-config` Cachix cache.
 Run `./scripts/update-packages.sh` to update them manually.
 
 ## SSH
