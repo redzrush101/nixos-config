@@ -2,6 +2,7 @@
   imports = [
     ./boot.nix
     ./hardware.nix
+    ./iloader.nix
     ./locale.nix
     ./mtkclient.nix
     ./networking.nix

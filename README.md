@@ -38,4 +38,5 @@ The local console password is managed with `passwd`.
   grant access to MediaTek BROM/preloader devices.
 - `adb` and `fastboot` come from `android-tools`; systemd's uaccess rules grant
   non-root access to Android devices.
+- `iloader` sideloads iOS apps; `usbmuxd` handles device access without root.
 - Run `gh auth login` after first login.
