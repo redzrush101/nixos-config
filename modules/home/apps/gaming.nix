@@ -17,7 +17,7 @@
       ${pkgs.jq}/bin/jq -n '{
         allow_gamepad_permission: true,
         close_on_leave: true,
-        discord_rpc_enabled: false,
+        discord_rpc_enabled: true,
         discord_rpc_show_join_button: false,
         enable_gamemode: true,
         enable_hidpi: false,
@@ -31,7 +31,7 @@
       }' > "$sober_config"
     else
       tmp="$sober_config.tmp"
-      if ${pkgs.jq}/bin/jq '.["allow_gamepad_permission"] = true' "$sober_config" > "$tmp"; then
+      if ${pkgs.jq}/bin/jq '.["allow_gamepad_permission"] = true | .["discord_rpc_enabled"] = true' "$sober_config" > "$tmp"; then
         ${pkgs.coreutils}/bin/mv "$tmp" "$sober_config"
       else
         ${pkgs.coreutils}/bin/rm -f "$tmp"
