@@ -12,7 +12,7 @@
 #   nix flake prefetch --json github:bkerler/mtkclient/<rev>
 python3Packages.buildPythonApplication rec {
   pname = "mtkclient";
-  version = "2.1.4.1-unstable-2026-11-25";
+  version = "2.1.4-unstable-2026-11-25";
   pyproject = true;
 
   src = fetchFromGitHub {

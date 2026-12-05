@@ -15,6 +15,13 @@ sudo nixos-rebuild switch --flake ~/Dokumente/nixos#yassin-nixos
 - `hosts/yassin-nixos/` — host identity, hardware, and disks.
 - `modules/nixos/` — NixOS modules.
 - `modules/home/` — Home Manager modules.
+- `pkgs/` — packages pinned to upstream releases/commits.
+
+## Updates
+
+`pkgs/mtkclient` follows upstream `main`; `pkgs/iloader` follows the latest
+GitHub release. `.github/workflows/update-packages.yml` refreshes both daily.
+Run `./scripts/update-packages.sh` to update them manually.
 
 ## SSH
 
