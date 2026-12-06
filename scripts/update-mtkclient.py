@@ -6,6 +6,7 @@ import os
 import pathlib
 import re
 import subprocess
+import tomllib
 import urllib.request
 
 REPO = "bkerler/mtkclient"
@@ -17,31 +18,36 @@ def run(*args: str) -> str:
     return subprocess.check_output(args, text=True).strip()
 
 
-rev = run("git", "ls-remote", f"https://github.com/{REPO}.git", "refs/heads/main").split()[0]
+ref = run("git", "ls-remote", "--exit-code", f"https://github.com/{REPO}.git", "refs/heads/main")
+rev, _ = ref.split()
 
 request = urllib.request.Request(f"https://api.github.com/repos/{REPO}/commits/{rev}")
 if token := os.environ.get("GITHUB_TOKEN"):
     request.add_header("Authorization", f"Bearer {token}")
-with urllib.request.urlopen(request) as response:
+with urllib.request.urlopen(request, timeout=30) as response:
     date = json.load(response)["commit"]["committer"]["date"][:10]
 
 prefetch = json.loads(run("nix", "flake", "prefetch", "--json", f"github:{REPO}/{rev}"))
 source = pathlib.Path(prefetch["storePath"])
-upstream_version = re.search(
-    r'^version = "([^"]+)"', (source / "pyproject.toml").read_text(), re.MULTILINE
-).group(1)
+upstream_version = tomllib.loads((source / "pyproject.toml").read_text())["project"]["version"]
+if not re.fullmatch(r"[a-zA-Z0-9._+-]+", upstream_version):
+    raise SystemExit(f"Unexpected MTKClient version: {upstream_version!r}")
 
 text = PACKAGE.read_text()
-updated = re.sub(
-    r'version = "[^"]+";',
-    f'version = "{upstream_version}-unstable-{date}";',
-    text,
-    count=1,
-)
-updated = re.sub(r'rev = "[0-9a-f]{40}";', f'rev = "{rev}";', updated, count=1)
-updated = re.sub(
-    r'hash = "sha256-[^"]+";', f'hash = "{prefetch["hash"]}";', updated, count=1
-)
+updated = text
+for attribute, value in {
+    "version": f"{upstream_version}-unstable-{date}",
+    "rev": rev,
+    "hash": prefetch["hash"],
+}.items():
+    updated, count = re.subn(
+        rf'^( +{attribute} = )"[^"]+";$',
+        lambda match: f'{match[1]}"{value}";',
+        updated,
+        flags=re.MULTILINE,
+    )
+    if count != 1:
+        raise SystemExit(f"Expected exactly one {attribute} assignment in {PACKAGE}")
 
 if updated == text:
     print("mtkclient is already up to date")

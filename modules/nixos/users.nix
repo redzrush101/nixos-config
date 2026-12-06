@@ -21,7 +21,6 @@
       "networkmanager"
       "video"
       "audio"
-      "input"
       "render"
       "lp"
       "scanner"

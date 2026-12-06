@@ -3,8 +3,15 @@
 {
   environment.systemPackages = [ pkgs.mtkclient ];
 
-  # The package ships upstream's 52-mtk.rules (MODE="0666" + uaccess) for
-  # MediaTek USB IDs, so BROM/preloader devices work without root. The user
-  # already has plugdev/dialout in users.nix for the remaining device nodes.
-  services.udev.packages = [ pkgs.mtkclient ];
+  # Apply active-seat ACLs for the vendors supported by upstream 52-mtk.rules.
+  # This must run before systemd applies its seat ACLs in 73-seat-late.rules.
+  services.udev.packages = [
+    (pkgs.writeTextFile {
+      name = "mtkclient-udev-rules";
+      destination = "/lib/udev/rules.d/52-mtk.rules";
+      text = ''
+        SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="0e8d|1004|22d9|0fce", MODE="0660", TAG+="uaccess"
+      '';
+    })
+  ];
 }

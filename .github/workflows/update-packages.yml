@@ -2,12 +2,12 @@ name: update-packages
 
 on:
   schedule:
-    # Mondays at 04:23 UTC
     - cron: "23 4 * * 1"
   workflow_dispatch:
 
 permissions:
   contents: write
+  pull-requests: write
 
 concurrency:
   group: update-packages
@@ -17,34 +17,27 @@ jobs:
   update:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: cachix/install-nix-action@v32
-      - uses: cachix/cachix-action@v18
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          name: redzrush101-nixos-config
-          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
-
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
       - name: Update pinned packages
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: ./scripts/update-packages.sh
 
-      - name: Build updated packages
+      - name: Validate updated packages
         run: |
-          nix build \
-            .#mtkclient \
-            .#iloader \
-            .#nixosConfigurations.yassin-nixos.config.services.easyanticheat-eos.package \
-            --no-link
+          nix flake check --no-build
+          nix build .#mtkclient .#iloader --no-link
 
-      - name: Commit changes
-        run: |
-          if git diff --quiet; then
-            echo "No package updates"
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          git commit -m "chore: update pinned packages"
-          git push
+      - uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8
+        with:
+          add-paths: |
+            pkgs/iloader/default.nix
+            pkgs/mtkclient/default.nix
+          branch: automation/update-packages
+          delete-branch: true
+          commit-message: "chore: update pinned packages"
+          title: "Update iLoader and MTKClient"

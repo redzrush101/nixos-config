@@ -1,0 +1,32 @@
+name: cache-packages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/cache-packages.yml"
+      - flake.nix
+      - flake.lock
+      - "pkgs/iloader/**"
+      - "pkgs/mtkclient/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cache:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+      - name: Build iLoader and MTKClient
+        run: nix build .#iloader .#mtkclient --no-link --print-out-paths > "$RUNNER_TEMP/package-paths"
+      - name: Publish package closures
+        env:
+          CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
+        run: |
+          nix run --inputs-from . nixpkgs#cachix -- push redzrush101-nixos-config < "$RUNNER_TEMP/package-paths"

@@ -12,8 +12,5 @@
 
   # Gamescope is used per game via launch options, e.g.:
   # gamescope -W 2560 -H 1440 -f -- %command%
-  programs.gamescope = {
-    enable = true;
-    capSysNice = true;
-  };
+  programs.gamescope.enable = true;
 }

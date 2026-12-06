@@ -68,7 +68,6 @@
         modules = [
           inputs.nixos-hardware.nixosModules.gigabyte-b550
           inputs.cachyos.nixosModules.cachyos-eac
-          inputs.cachyos.nixosModules.epic-eac
           inputs.easyanticheat-eos.nixosModules.default
           inputs.nix-flatpak.nixosModules.nix-flatpak
           {
@@ -95,10 +94,23 @@
       formatter.${system} = nixpkgs.legacyPackages.${system}.nixfmt-tree;
 
       packages.${system} = {
-        iloader = nixpkgs.legacyPackages.${system}.callPackage ./pkgs/iloader { };
-        mtkclient = nixpkgs.legacyPackages.${system}.callPackage ./pkgs/mtkclient { };
+        inherit (self.nixosConfigurations.${hostname}.pkgs) iloader mtkclient;
       };
 
-      checks.${system}.host = self.nixosConfigurations.${hostname}.config.system.build.toplevel;
+      checks.${system} =
+        let
+          host = self.nixosConfigurations.${hostname};
+          inherit (host.pkgs) cachyosKernels;
+          ca = "${cachyosKernels.cachyos-eac-signing-key}/cachyos-eac-ca.crt";
+        in
+        {
+          host = host.config.system.build.toplevel;
+          eac-signatures = host.pkgs.runCommand "eac-signatures" { } ''
+            ${host.pkgs.sbsigntool}/bin/sbverify --cert ${ca} ${host.config.system.build.kernel}/bzImage
+            ${host.pkgs.sbsigntool}/bin/sbverify --cert ${ca} \
+              ${host.config.systemd.package}/lib/systemd/boot/efi/systemd-bootx64.efi
+            touch "$out"
+          '';
+        };
     };
 }

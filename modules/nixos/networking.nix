@@ -1,17 +1,23 @@
+{ lib, ... }:
+
 {
   networking = {
     networkmanager = {
       enable = true;
       wifi.backend = "iwd";
-      dns = "systemd-resolved";
+      # Leave DNS server selection to resolved and Tailscale.
+      dns = lib.mkForce "none";
+      settings.main.systemd-resolved = false;
     };
 
     firewall = {
       enable = true;
 
       # LocalSend: TCP transfers plus UDP multicast discovery.
-      allowedTCPPorts = [ 53317 ];
-      allowedUDPPorts = [ 53317 ];
+      interfaces = lib.genAttrs [ "enp4s0" "wlan0" ] (_: {
+        allowedTCPPorts = [ 53317 ];
+        allowedUDPPorts = [ 53317 ];
+      });
     };
   };
 
@@ -30,7 +36,7 @@
       DNSSEC = "true";
       Domains = [ "~." ];
       FallbackDNS = [ ];
-      Cache = "yes";
+      LLMNR = "no";
     };
   };
 }

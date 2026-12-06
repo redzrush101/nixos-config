@@ -2,12 +2,12 @@ name: update-eac
 
 on:
   schedule:
-    # Daily after upstream eac-services-nix refreshes its own pin.
     - cron: "17 6 * * *"
   workflow_dispatch:
 
 permissions:
   contents: write
+  pull-requests: write
 
 concurrency:
   group: update-eac
@@ -17,33 +17,23 @@ jobs:
   update:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: cachix/install-nix-action@v32
-      - uses: cachix/cachix-action@v18
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          name: redzrush101-nixos-config
-          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
 
-      - name: Refresh Epic EAC binary pin
-        run: nix run --inputs-from . nixpkgs#python3 -- scripts/update-eac.py
-
-      - name: Update easyanticheat-eos module input
+      - name: Update the EAC flake input
         run: nix flake update easyanticheat-eos
-
-      - name: Evaluate the flake
-        run: nix flake check --no-build
-
-      - name: Build the EAC service
-        run: nix build .#nixosConfigurations.yassin-nixos.config.services.easyanticheat-eos.package --no-link
-
-      - name: Commit changes
+      - name: Evaluate and build the EAC service
         run: |
-          if git diff --quiet; then
-            echo "No EAC updates"
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add flake.lock pkgs/easyanticheat-eos/version.json
-          git commit -m "chore: update easyanticheat-eos"
-          git push
+          nix flake check --no-build
+          nix build .#nixosConfigurations.yassin-nixos.config.services.easyanticheat-eos.package --no-link
+
+      - uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8
+        with:
+          add-paths: flake.lock
+          branch: automation/update-eac
+          delete-branch: true
+          commit-message: "chore: update easyanticheat-eos"
+          title: "Update the Easy Anti-Cheat service"
