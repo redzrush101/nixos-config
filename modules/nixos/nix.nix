@@ -1,5 +1,3 @@
-{ ... }:
-
 {
   nixpkgs.config.allowUnfree = true;
 
@@ -9,7 +7,6 @@
         "nix-command"
         "flakes"
       ];
-      auto-optimise-store = true;
       # The daemon makes these signed caches available to ordinary users.
       substituters = [
         "https://cache.numtide.com"
@@ -26,7 +23,9 @@
     gc = {
       automatic = true;
       dates = "weekly";
-      options = "--delete-older-than 14d";
+      options = "--delete-older-than 30d";
     };
+
+    optimise.automatic = true;
   };
 }

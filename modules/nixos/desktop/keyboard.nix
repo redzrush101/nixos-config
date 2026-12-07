@@ -1,5 +1,3 @@
-{ ... }:
-
 let
   layout = "us";
   variant = "intl";

@@ -17,5 +17,5 @@ jobs:
       - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
       - name: Evaluate flake and NixOS configuration
         run: nix flake check --no-build
-      - name: Check formatting
-        run: nix fmt -- --fail-on-change
+      - name: Check formatting and lint
+        run: nix build --no-link .#checks.x86_64-linux.lint

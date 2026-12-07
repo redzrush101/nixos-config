@@ -9,4 +9,10 @@
   };
 
   services.fstrim.enable = true;
+
+  # Compressed swap for memory pressure from games and desktop applications.
+  zramSwap = {
+    enable = true;
+    memoryPercent = 25;
+  };
 }

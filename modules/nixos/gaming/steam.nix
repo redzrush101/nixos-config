@@ -1,16 +1,26 @@
-{ pkgs, ... }:
+{ config, pkgs, ... }:
 
 {
-  programs.steam = {
-    enable = true;
+  programs = {
+    steam = {
+      enable = true;
+      extraCompatPackages = [ pkgs.proton-ge-bin ];
+      extraPackages = [
+        config.programs.gamemode.package
+        config.programs.gamescope.package
+        pkgs.mangohud
+      ];
+      protontricks.enable = true;
+    };
 
-    # Make GE-Proton available in Steam's compatibility-tool list.
-    extraCompatPackages = [ pkgs.proton-ge-bin ];
+    gamemode = {
+      enable = true;
+      settings.general = {
+        renice = 5;
+        igpu_power_threshold = -1;
+      };
+    };
+
+    gamescope.enable = true;
   };
-
-  programs.gamemode.enable = true;
-
-  # Gamescope is used per game via launch options, e.g.:
-  # gamescope -W 2560 -H 1440 -f -- %command%
-  programs.gamescope.enable = true;
 }

@@ -1,15 +1,10 @@
 { pkgs, ... }:
 
-let
-  # Nixpkgs' Brave wrapper does not read brave-flags.conf; pass the flag
-  # through the supported package override instead.
-  brave = pkgs.brave.override {
-    commandLineArgs = "--password-store=basic";
-  };
-in
 {
   home.packages = [
-    brave
+    (pkgs.brave.override {
+      commandLineArgs = "--password-store=kwallet6";
+    })
     pkgs.discord
     pkgs.localsend
     pkgs.telegram-desktop

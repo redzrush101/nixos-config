@@ -1,17 +1,6 @@
 {
   description = "Yassin's NixOS configuration";
 
-  nixConfig = {
-    extra-substituters = [
-      "https://cache.numtide.com"
-      "https://cache.lantian.pub/lantian"
-    ];
-    extra-trusted-public-keys = [
-      "niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g="
-      "lantian:WVGO7vsRMSEN+h7Lp7kv6SAmrkEXgUGbbXm7jMDjBuQ="
-    ];
-  };
-
   inputs = {
     cachyos.url = "github:xddxdd/nix-cachyos-kernel";
 
@@ -54,6 +43,13 @@
       system = "x86_64-linux";
       hostname = "yassin-nixos";
       username = "yassin";
+      pkgs = nixpkgs.legacyPackages.${system};
+      lintTools = with pkgs; [
+        deadnix
+        nixfmt
+        shellcheck
+        statix
+      ];
 
       # Pin tools to upstream instead of the nixpkgs releases.
       customPackagesOverlay = final: _prev: {
@@ -78,20 +74,32 @@
           }
           home-manager.nixosModules.home-manager
           {
-            home-manager.useGlobalPkgs = true;
-            home-manager.useUserPackages = true;
-            home-manager.backupFileExtension = "backup";
-            home-manager.extraSpecialArgs = {
-              inherit username;
-              llmAgentsPackages = inputs.llm-agents.packages.${system};
+            home-manager = {
+              useGlobalPkgs = true;
+              useUserPackages = true;
+              backupFileExtension = "backup";
+              extraSpecialArgs = {
+                inherit username;
+                llmAgentsPackages = inputs.llm-agents.packages.${system};
+              };
+              users.${username} = import ./modules/home;
             };
-            home-manager.users.${username} = import ./modules/home;
           }
           ./hosts/${hostname}
         ];
       };
 
-      formatter.${system} = nixpkgs.legacyPackages.${system}.nixfmt-tree;
+      formatter.${system} = pkgs.nixfmt-tree;
+
+      devShells.${system}.default = pkgs.mkShellNoCC {
+        packages =
+          lintTools
+          ++ (with pkgs; [
+            jq
+            nix-output-monitor
+            nixd
+          ]);
+      };
 
       packages.${system} = {
         inherit (self.nixosConfigurations.${hostname}.pkgs) iloader mtkclient;
@@ -105,6 +113,14 @@
         in
         {
           host = host.config.system.build.toplevel;
+          lint = pkgs.runCommand "nixos-config-lint" { nativeBuildInputs = lintTools; } ''
+            cd ${self}
+            find . -name '*.nix' -print0 | xargs -0 nixfmt --check
+            deadnix --fail .
+            statix check -o errfmt .
+            shellcheck scripts/*.sh
+            touch "$out"
+          '';
           eac-signatures = host.pkgs.runCommand "eac-signatures" { } ''
             ${host.pkgs.sbsigntool}/bin/sbverify --cert ${ca} ${host.config.system.build.kernel}/bzImage
             ${host.pkgs.sbsigntool}/bin/sbverify --cert ${ca} \

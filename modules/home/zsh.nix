@@ -40,6 +40,7 @@
       ll = "ls -alF";
       nfu = "nix flake update --flake \"$NH_FLAKE\"";
       nhs = "nh os switch";
+      ge-proton = "PROTONPATH=GE-Proton umu-run";
       cliproxyapi = "cli-proxy-api";
     };
 
