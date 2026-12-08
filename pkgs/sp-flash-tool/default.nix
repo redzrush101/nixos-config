@@ -117,7 +117,9 @@ stdenv.mkDerivation {
     ATTRS{idVendor}=="1004", ENV{ID_MM_DEVICE_IGNORE}="1"
     EOF
 
-    # Icons: upstream ships none, so install our own.
+    # Icon: upstream ships none for Linux. This is a 1:1 vector replica of
+    # the IDI_APPICON resource in the Windows flash_tool.exe (green
+    # android robot), extracted with wrestool and converted to SVG rects.
     install -Dm444 ${./sp-flash-tool.svg} $out/share/icons/hicolor/scalable/apps/sp-flash-tool.svg
 
     # Wrap the binary. flash_tool expects its data files (platform.xml,
