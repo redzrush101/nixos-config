@@ -9,6 +9,7 @@
     ./networking.nix
     ./nix.nix
     ./packages.nix
+    ./sp-flash-tool.nix
     ./users.nix
   ];
 }

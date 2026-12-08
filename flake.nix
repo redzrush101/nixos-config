@@ -55,6 +55,7 @@
       customPackagesOverlay = final: _prev: {
         iloader = final.callPackage ./pkgs/iloader { };
         mtkclient = final.callPackage ./pkgs/mtkclient { };
+        sp-flash-tool = final.callPackage ./pkgs/sp-flash-tool { };
       };
     in
     {
@@ -102,7 +103,7 @@
       };
 
       packages.${system} = {
-        inherit (self.nixosConfigurations.${hostname}.pkgs) iloader mtkclient;
+        inherit (self.nixosConfigurations.${hostname}.pkgs) iloader mtkclient sp-flash-tool;
       };
 
       checks.${system} =
