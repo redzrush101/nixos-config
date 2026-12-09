@@ -1,14 +1,14 @@
-{ username, ... }:
+{ username, lib, enableGaming ? true, ... }:
 
 {
   imports = [
     ./apps/ai.nix
     ./apps/desktop.nix
-    ./apps/gaming.nix
     ./desktop/xdg.nix
     ./git.nix
     ./zsh.nix
-  ];
+  ]
+  ++ lib.optionals enableGaming [ ./apps/gaming.nix ];
 
   home = {
     inherit username;

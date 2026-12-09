@@ -41,7 +41,6 @@
     }@inputs:
     let
       system = "x86_64-linux";
-      hostname = "yassin-nixos";
       username = "yassin";
       pkgs = nixpkgs.legacyPackages.${system};
       lintTools = with pkgs; [
@@ -57,37 +56,66 @@
         mtkclient = final.callPackage ./pkgs/mtkclient { };
         sp-flash-tool = final.callPackage ./pkgs/sp-flash-tool { };
       };
+
+      commonModules = [
+        inputs.nix-flatpak.nixosModules.nix-flatpak
+        {
+          nixpkgs.overlays = [
+            inputs.cachyos.overlays.pinned
+            customPackagesOverlay
+          ];
+        }
+        home-manager.nixosModules.home-manager
+      ];
+
+      mkHost =
+        {
+          hostname,
+          enableGaming,
+          extraModules,
+        }:
+        nixpkgs.lib.nixosSystem {
+          inherit system;
+          specialArgs = { inherit hostname username enableGaming; };
+          modules = commonModules ++ extraModules ++ [
+            {
+              home-manager = {
+                useGlobalPkgs = true;
+                useUserPackages = true;
+                backupFileExtension = "backup";
+                extraSpecialArgs = {
+                  inherit username enableGaming;
+                  llmAgentsPackages = inputs.llm-agents.packages.${system};
+                };
+                users.${username} = import ./modules/home;
+              };
+            }
+            ./hosts/${hostname}
+          ];
+        };
     in
     {
-      nixosConfigurations.${hostname} = nixpkgs.lib.nixosSystem {
-        inherit system;
-        specialArgs = { inherit hostname username; };
-        modules = [
-          inputs.nixos-hardware.nixosModules.gigabyte-b550
-          inputs.cachyos.nixosModules.cachyos-eac
-          inputs.easyanticheat-eos.nixosModules.default
-          inputs.nix-flatpak.nixosModules.nix-flatpak
-          {
-            nixpkgs.overlays = [
-              inputs.cachyos.overlays.pinned
-              customPackagesOverlay
-            ];
-          }
-          home-manager.nixosModules.home-manager
-          {
-            home-manager = {
-              useGlobalPkgs = true;
-              useUserPackages = true;
-              backupFileExtension = "backup";
-              extraSpecialArgs = {
-                inherit username;
-                llmAgentsPackages = inputs.llm-agents.packages.${system};
-              };
-              users.${username} = import ./modules/home;
-            };
-          }
-          ./hosts/${hostname}
-        ];
+      nixosConfigurations = {
+        # Desktop: gaming plus the signed CachyOS/EAC secure-boot stack.
+        yassin-nixos = mkHost {
+          hostname = "yassin-nixos";
+          enableGaming = true;
+          extraModules = [
+            inputs.nixos-hardware.nixosModules.gigabyte-b550
+            inputs.cachyos.nixosModules.cachyos-eac
+            inputs.easyanticheat-eos.nixosModules.default
+          ];
+        };
+
+        # HP laptop: shared configuration without gaming or secure boot.
+        nixos-laptop = mkHost {
+          hostname = "nixos-laptop";
+          enableGaming = false;
+          extraModules = [
+            inputs.nixos-hardware.nixosModules.common-cpu-intel
+            inputs.nixos-hardware.nixosModules.common-pc-laptop-ssd
+          ];
+        };
       };
 
       formatter.${system} = pkgs.nixfmt-tree;
@@ -103,12 +131,12 @@
       };
 
       packages.${system} = {
-        inherit (self.nixosConfigurations.${hostname}.pkgs) iloader mtkclient sp-flash-tool;
+        inherit (self.nixosConfigurations.yassin-nixos.pkgs) iloader mtkclient sp-flash-tool;
       };
 
       checks.${system} =
         let
-          host = self.nixosConfigurations.${hostname};
+          host = self.nixosConfigurations.yassin-nixos;
           inherit (host.pkgs) cachyosKernels;
           ca = "${cachyosKernels.cachyos-eac-signing-key}/cachyos-eac-ca.crt";
         in
