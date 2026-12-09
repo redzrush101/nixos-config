@@ -1,6 +1,8 @@
+{ xkbLayout ? "us", xkbVariant ? "intl", ... }:
+
 let
-  layout = "us";
-  variant = "intl";
+  layout = xkbLayout;
+  variant = xkbVariant;
   model = "pc105";
 in
 {

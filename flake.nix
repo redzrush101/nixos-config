@@ -73,10 +73,12 @@
           hostname,
           enableGaming,
           extraModules,
+          xkbLayout,
+          xkbVariant,
         }:
         nixpkgs.lib.nixosSystem {
           inherit system;
-          specialArgs = { inherit hostname username enableGaming; };
+          specialArgs = { inherit hostname username enableGaming xkbLayout xkbVariant; };
           modules = commonModules ++ extraModules ++ [
             {
               home-manager = {
@@ -100,6 +102,8 @@
         yassin-nixos = mkHost {
           hostname = "yassin-nixos";
           enableGaming = true;
+          xkbLayout = "us";
+          xkbVariant = "intl";
           extraModules = [
             inputs.nixos-hardware.nixosModules.gigabyte-b550
             inputs.cachyos.nixosModules.cachyos-eac
@@ -111,6 +115,8 @@
         nixos-laptop = mkHost {
           hostname = "nixos-laptop";
           enableGaming = false;
+          xkbLayout = "de";
+          xkbVariant = "";
           extraModules = [
             inputs.nixos-hardware.nixosModules.common-cpu-intel
             inputs.nixos-hardware.nixosModules.common-pc-laptop-ssd

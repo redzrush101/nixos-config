@@ -19,6 +19,22 @@
   boot.blacklistedKernelModules = [ "rtw88_8723de" ];
   networking.networkmanager.wifi.backend = lib.mkForce "wpa_supplicant";
 
+  # Suspend, hibernate and hybrid sleep are disabled on this machine.
+  systemd.targets = {
+    sleep.enable = false;
+    suspend.enable = false;
+    hibernate.enable = false;
+    hybrid-sleep.enable = false;
+  };
+
+  services.logind.settings.Login = {
+    HandleSuspendKey = "ignore";
+    HandleHibernateKey = "ignore";
+    HandleLidSwitch = "ignore";
+    HandleLidSwitchExternalPower = "ignore";
+    HandleLidSwitchDocked = "ignore";
+  };
+
   networking.hostName = hostname;
 
   # nh inspects the system flake at its location on this machine.
