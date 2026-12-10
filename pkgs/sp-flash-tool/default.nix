@@ -107,11 +107,11 @@ stdenv.mkDerivation {
     mkdir -p $out/lib/udev/rules.d
     cat > $out/lib/udev/rules.d/69-sp-flash-tool.rules <<'EOF'
     # MediaTek BootROM / Preloader USB device nodes
-    SUBSYSTEM=="usb", ATTR{idVendor}=="0e8d", MODE="0660", TAG+="uaccess"
-    SUBSYSTEM=="usb", ATTR{idVendor}=="1004", MODE="0660", TAG+="uaccess"
+    SUBSYSTEM=="usb", ATTR{idVendor}=="0e8d", MODE="0660", GROUP="plugdev", TAG+="uaccess"
+    SUBSYSTEM=="usb", ATTR{idVendor}=="1004", MODE="0660", GROUP="plugdev", TAG+="uaccess"
     # MediaTek Preloader / DA VCOM serial ports (/dev/ttyACM*)
-    SUBSYSTEM=="tty", ATTRS{idVendor}=="0e8d", MODE="0660", TAG+="uaccess"
-    SUBSYSTEM=="tty", ATTRS{idVendor}=="1004", MODE="0660", TAG+="uaccess"
+    SUBSYSTEM=="tty", ATTRS{idVendor}=="0e8d", MODE="0660", GROUP="plugdev", TAG+="uaccess"
+    SUBSYSTEM=="tty", ATTRS{idVendor}=="1004", MODE="0660", GROUP="plugdev", TAG+="uaccess"
     # Keep ModemManager from grabbing the preloader ports (upstream 99-ttyacms.rules)
     ATTRS{idVendor}=="0e8d", ENV{ID_MM_DEVICE_IGNORE}="1"
     ATTRS{idVendor}=="1004", ENV{ID_MM_DEVICE_IGNORE}="1"
