@@ -1,6 +1,8 @@
 { pkgs, llmAgentsPackages, ... }:
 
 {
+  services.cli-proxy-api.enable = true;
+
   home.packages =
     (with llmAgentsPackages; [
       antigravity-cli
