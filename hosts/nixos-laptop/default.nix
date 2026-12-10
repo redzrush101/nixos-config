@@ -19,6 +19,21 @@
   boot.blacklistedKernelModules = [ "rtw88_8723de" ];
   networking.networkmanager.wifi.backend = lib.mkForce "wpa_supplicant";
 
+  # Lid close turns the display off via PowerDevil instead of suspending.
+  # (Suspend targets stay masked, so nothing can suspend this machine.)
+  # lidAction=64 is PowerDevil's TurnOffScreen. User tweaks made in the
+  # Plasma UI land in ~/.config and take precedence over these defaults.
+  environment.etc."xdg/powermanagementprofilesrc".text = ''
+    [AC][HandleButtonEvents]
+    lidAction=64
+
+    [Battery][HandleButtonEvents]
+    lidAction=64
+
+    [LowBattery][HandleButtonEvents]
+    lidAction=64
+  '';
+
   # Suspend, hibernate and hybrid sleep are disabled on this machine.
   systemd.targets = {
     sleep.enable = false;
