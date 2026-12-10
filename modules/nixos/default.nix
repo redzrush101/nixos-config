@@ -7,6 +7,7 @@
     ./locale.nix
     ./mtkclient.nix
     ./networking.nix
+    ./nix-ld.nix
     ./nix.nix
     ./packages.nix
     ./sp-flash-tool.nix
