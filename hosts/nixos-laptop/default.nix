@@ -52,8 +52,5 @@
 
   networking.hostName = hostname;
 
-  # nh inspects the system flake at its location on this machine.
-  programs.nh.flake = lib.mkForce "/etc/nixos";
-
   system.stateVersion = "26.05";
 }
