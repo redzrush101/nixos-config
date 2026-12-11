@@ -78,7 +78,10 @@
         }:
         nixpkgs.lib.nixosSystem {
           inherit system;
-          specialArgs = { inherit hostname username enableGaming xkbLayout xkbVariant; };
+          specialArgs = {
+            inherit hostname username enableGaming xkbLayout xkbVariant;
+            llmAgentsPackages = inputs.llm-agents.packages.${system};
+          };
           modules = commonModules ++ extraModules ++ [
             {
               home-manager = {

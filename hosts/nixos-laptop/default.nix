@@ -52,5 +52,18 @@
 
   networking.hostName = hostname;
 
+  # T3 fleet: declarative server. Port 443 belongs to cli-proxy-api, so
+  # T3 serves Tailnet HTTPS on 8443 instead.
+  services.t3code = {
+    enable = true;
+    tailscaleHttpsPort = 8443;
+  };
+  services.tailscaleServe.extraMappings = [
+    {
+      httpsPort = 443;
+      target = "http://127.0.0.1:8317";
+    }
+  ];
+
   system.stateVersion = "26.05";
 }

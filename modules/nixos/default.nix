@@ -11,6 +11,7 @@
     ./nix.nix
     ./packages.nix
     ./sp-flash-tool.nix
+    ./t3code.nix
     ./users.nix
   ];
 }

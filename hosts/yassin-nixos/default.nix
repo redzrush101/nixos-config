@@ -15,4 +15,10 @@
 
   networking.hostName = hostname;
   system.stateVersion = "26.11";
+
+  # T3 fleet: declarative server + Tailnet HTTPS on the default port.
+  services.t3code = {
+    enable = true;
+    tailscaleHttpsPort = 443;
+  };
 }
