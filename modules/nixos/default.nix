@@ -3,6 +3,7 @@
     ./boot.nix
     ./flatpak.nix
     ./hardware.nix
+    ./hang-debug.nix
     ./iloader.nix
     ./locale.nix
     ./mtkclient.nix

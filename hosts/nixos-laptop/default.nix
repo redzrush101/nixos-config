@@ -58,6 +58,9 @@
     enable = true;
     tailscaleHttpsPort = 8443;
   };
+  # Long-run hang trap (two silent hard hangs in one day after 10 stable
+  # days): lockup panics + hardware watchdog + sar history + heartbeat.
+  services.hang-debug.enable = true;
   services.tailscaleServe.extraMappings = [
     {
       httpsPort = 443;
