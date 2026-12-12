@@ -54,8 +54,7 @@
     # Serve T3 Code over tailnet HTTPS on the default port.
     t3code = {
       enable = true;
-      lan = false;
-      host = "127.0.0.1";
+      tailscaleServe.enable = true;
     };
     # Long-run hang trap (two silent hard hangs in one day after 10 stable
     # days): lockup panics + hardware watchdog + sar history + heartbeat.

@@ -21,8 +21,6 @@
   # LAN/tailnet :3773.
   services.t3code = {
     enable = true;
-    lan = false;
-    host = "127.0.0.1";
-    tailscaleHttpsPort = 443;
+    tailscaleServe.enable = true;
   };
 }

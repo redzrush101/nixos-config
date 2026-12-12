@@ -2,201 +2,467 @@
   config,
   lib,
   pkgs,
+  utils,
   username,
   llmAgentsPackages,
   ...
 }:
 
 let
+  inherit (lib)
+    mkEnableOption
+    mkIf
+    mkMerge
+    mkOption
+    types
+    ;
+
   cfg = config.services.t3code;
-  serveCfg = config.services.tailscaleServe;
+  portType = types.ints.between 1 65535;
+  absolutePath = types.strMatching "/[^\n\r]*";
+  escapeSpecifiers = lib.replaceStrings [ "%" ] [ "%%" ];
+  home = config.users.users.${cfg.user}.home or "/home/${cfg.user}";
+  host = if cfg.host == null && !cfg.lan then "127.0.0.1" else cfg.host;
+
+  serverArgs = [
+    "${cfg.package}/bin/t3"
+    "serve"
+    "--port"
+    (toString cfg.port)
+    "--base-dir"
+    cfg.baseDir
+    "--no-browser"
+  ]
+  ++ lib.optionals (host != null) [
+    "--host"
+    host
+  ]
+  ++ lib.optionals (cfg.mode != null) [
+    "--mode"
+    cfg.mode
+  ]
+  ++ lib.optionals (cfg.devUrl != null) [
+    "--dev-url"
+    cfg.devUrl
+  ]
+  ++ cfg.extraArgs;
+  startCommand =
+    if cfg.extraPackages == [ ] then
+      serverArgs
+    else
+      [
+        (pkgs.writeShellScript "t3code-start" ''
+          export PATH=${lib.escapeShellArg (lib.makeBinPath cfg.extraPackages)}:"$PATH"
+          exec ${lib.escapeShellArgs serverArgs}
+        '')
+      ];
+
+  proxyHost =
+    if
+      host == null
+      || lib.elem host [
+        "0.0.0.0"
+        "localhost"
+      ]
+    then
+      "127.0.0.1"
+    else if host == "::" then
+      "[::1]"
+    else if lib.hasInfix ":" host then
+      "[${host}]"
+    else
+      host;
+
+  mappings =
+    lib.optional (cfg.enable && cfg.tailscaleServe.enable) {
+      httpsPort = cfg.tailscaleServe.port;
+      target = "http://${proxyHost}:${toString cfg.port}";
+    }
+    ++ config.services.tailscaleServe.extraMappings;
+
+  tailBin = lib.getExe config.services.tailscale.package;
+  jq = lib.getExe pkgs.jq;
+
+  serveUnit =
+    { httpsPort, target }:
+    let
+      port = toString httpsPort;
+      args = [
+        tailBin
+        "serve"
+        "--https=${port}"
+        "--set-path=/"
+      ];
+    in
+    lib.nameValuePair "tailscale-serve-${port}" {
+      description = "Tailscale Serve HTTPS on port ${port}";
+      after = [
+        "tailscaled.service"
+        "tailscaled-autoconnect.service"
+      ];
+      bindsTo = [ "tailscaled.service" ];
+      wantedBy = [
+        "multi-user.target"
+        "tailscaled.service"
+      ];
+
+      # Adopt only an identical legacy background listener. Foreground listeners
+      # follow the CLI session and disappear when the service stops.
+      preStart = ''
+        node=$(${tailBin} status --json | ${jq} -er '
+          select(.BackendState == "Running") | .Self.DNSName | rtrimstr(".")
+        ')
+        status=$(${tailBin} serve status --json)
+        binding="$node:${port}"
+        action=$(${jq} -er --arg port ${port} --arg binding "$binding" --arg target ${lib.escapeShellArg target} '
+          if any(.Foreground[]?; .TCP[$port] != null) then "occupied"
+          elif .TCP[$port] == null then "available"
+          elif .TCP[$port] == {"HTTPS": true}
+            and .AllowFunnel[$binding] != true
+            and .Web[$binding].Handlers == {"/": {"Proxy": $target}}
+          then "adopt"
+          else "occupied"
+          end
+        ' <<< "$status")
+        case "$action" in
+          adopt)
+            ${lib.escapeShellArgs (
+              args
+              ++ [
+                "--bg"
+                "off"
+              ]
+            )}
+            ;;
+          occupied)
+            echo "Tailscale Serve port ${port} already has a different listener" >&2
+            exit 1
+            ;;
+        esac
+      '';
+      serviceConfig = {
+        Type = "exec";
+        ExecStart = utils.escapeSystemdExecArgs (
+          args
+          ++ [
+            "--yes"
+            "--"
+            target
+          ]
+        );
+        Restart = "always";
+        RestartSec = "10s";
+        TimeoutStartSec = "30s";
+      };
+    };
 in
 {
+  imports = [
+    (lib.mkChangedOptionModule
+      [ "services" "t3code" "tailscaleHttpsPort" ]
+      [ "services" "t3code" "tailscaleServe" ]
+      (
+        old:
+        let
+          port = old.services.t3code.tailscaleHttpsPort;
+        in
+        {
+          enable = port != null;
+        }
+        // lib.optionalAttrs (port != null) { inherit port; }
+      )
+    )
+    (lib.mkRenamedOptionModule
+      [ "services" "t3code" "logWebsocketEvents" ]
+      [ "services" "t3code" "logging" "websocketEvents" ]
+    )
+  ];
+
   options = {
     services.t3code = {
-      enable = lib.mkEnableOption "T3 Code server as a NixOS-managed user service";
+      enable = mkEnableOption "the T3 Code server as a systemd user service";
 
-      package = lib.mkOption {
-        type = lib.types.package;
+      package = mkOption {
+        type = types.package;
         default = llmAgentsPackages.t3code;
-        description = "Package providing the `t3` server binary. Pinned by the flake via llm-agents.";
+        defaultText = lib.literalExpression "llmAgentsPackages.t3code";
+        description = "Package providing the pinned {command}`t3` executable.";
       };
 
-      port = lib.mkOption {
-        type = lib.types.port;
-        default = 3773;
-        description = "HTTP/WebSocket port of the T3 server.";
+      user = mkOption {
+        type = types.str;
+        default = username;
+        defaultText = lib.literalExpression "username";
+        description = "Existing normal user whose systemd manager runs T3 Code and whose credentials it uses.";
       };
 
-      lan = lib.mkOption {
-        type = lib.types.bool;
+      startAtBoot = mkOption {
+        type = types.bool;
         default = true;
-        description = "Listen on LAN and tailnet (pairing-code gated), not only loopback.";
+        description = ''
+          Enable lingering for the service user so their systemd manager starts at boot
+          and stays running after logout. When false, leave lingering to logind or the user configuration.
+        '';
       };
 
-      mode = lib.mkOption {
-        type = lib.types.nullOr (
-          lib.types.enum [
+      baseDir = mkOption {
+        type = absolutePath;
+        default = "${home}/.t3";
+        defaultText = lib.literalMD "The service user's home directory with `/.t3` appended.";
+        description = "Writable T3 Code home directory. Pairings, settings, and runtime state live under `userdata`.";
+      };
+
+      workingDirectory = mkOption {
+        type = absolutePath;
+        default = home;
+        defaultText = lib.literalMD "The service user's home directory.";
+        description = "Initial working directory for the T3 Code service.";
+      };
+
+      port = mkOption {
+        type = portType;
+        default = 3773;
+        description = "Local HTTP and WebSocket port.";
+      };
+
+      host = mkOption {
+        type = types.nullOr types.str;
+        default = null;
+        example = "127.0.0.1";
+        description = ''
+          Explicit bind address or hostname. Null binds to IPv4 loopback by
+          default, or lets T3 Code select the address when {option}`services.t3code.lan` is enabled.
+          Specify IPv6 addresses without brackets.
+        '';
+      };
+
+      lan = mkEnableOption "T3 Code's private-network listening mode";
+
+      openFirewall = mkEnableOption "opening the backend port in the NixOS firewall";
+
+      mode = mkOption {
+        type = types.nullOr (
+          types.enum [
             "web"
             "desktop"
           ]
         );
         default = null;
-        description = "Runtime mode. Null leaves the t3 default in place.";
+        description = "T3 Code runtime mode. Null uses the upstream default.";
       };
 
-      host = lib.mkOption {
-        type = lib.types.nullOr lib.types.str;
+      devUrl = mkOption {
+        type = types.nullOr types.str;
         default = null;
-        description = "Interface to bind (e.g. 127.0.0.1 or a Tailnet IP). Null lets --lan decide.";
-        example = "127.0.0.1";
+        example = "http://localhost:5173";
+        description = "Development web server URL to use in place of the packaged frontend.";
       };
 
-      baseDir = lib.mkOption {
-        type = lib.types.str;
-        default = "/home/${username}/.t3";
-        description = "T3 Code home (state, pairings, providers, logs). Equivalent to T3CODE_HOME / --base-dir.";
-      };
-
-      devUrl = lib.mkOption {
-        type = lib.types.nullOr lib.types.str;
-        default = null;
-        description = "Dev web URL to proxy/redirect to (equivalent to VITE_DEV_SERVER_URL).";
-      };
-
-      logWebsocketEvents = lib.mkOption {
-        type = lib.types.bool;
-        default = false;
-        description = "Emit server-side logs for outbound WebSocket push traffic.";
-      };
-
-      extraArgs = lib.mkOption {
-        type = lib.types.listOf lib.types.str;
+      devAllowedOrigins = mkOption {
+        type = types.listOf types.str;
         default = [ ];
-        description = "Extra raw arguments appended to `t3 serve`.";
-        example = [ "--no-browser" ];
+        example = [ "http://localhost:5173" ];
+        description = "Additional allowed development origins.";
       };
 
-      environment = lib.mkOption {
-        type = lib.types.attrsOf lib.types.str;
+      environmentLabel = mkOption {
+        type = types.nullOr types.str;
+        default = null;
+        example = "NixOS laptop";
+        description = "Display name for this T3 Code environment. Null lets the server derive its name.";
+      };
+
+      autoBootstrapProject = mkOption {
+        type = types.nullOr types.bool;
+        default = null;
+        description = "Whether to bootstrap a project from the working directory. Null keeps the upstream default.";
+      };
+
+      terminalShell = mkOption {
+        type = types.nullOr absolutePath;
+        default = null;
+        example = lib.literalExpression "lib.getExe pkgs.zsh";
+        description = "Executable to use for T3 Code terminals. Null uses the user's normal shell.";
+      };
+
+      workflowsPath = mkOption {
+        type = types.nullOr absolutePath;
+        default = null;
+        description = "Override the runtime path T3 Code uses for workflow definitions.";
+      };
+
+      extraPackages = mkOption {
+        type = types.listOf types.package;
+        default = [ ];
+        example = lib.literalExpression "[ pkgs.git pkgs.nodejs ]";
+        description = "Additional executables available on the service PATH for providers and tools.";
+      };
+
+      extraArgs = mkOption {
+        type = types.listOf types.str;
+        default = [ ];
+        description = "Additional arguments to {command}`t3 serve`. Pass each argument as a separate list element.";
+      };
+
+      environment = mkOption {
+        type = types.attrsOf types.str;
         default = { };
-        description = "Extra environment variables for the server process.";
-        example = {
-          T3CODE_PORT = "3773";
+        description = "Extra non-secret environment variables. Values are written to the Nix store.";
+      };
+
+      environmentFiles = mkOption {
+        type = types.listOf absolutePath;
+        default = [ ];
+        example = [ "/run/secrets/t3code.env" ];
+        description = "Runtime systemd environment files. Files must be readable by the service user.";
+      };
+
+      telemetry.enable = mkOption {
+        type = types.nullOr types.bool;
+        default = null;
+        description = "Override the server telemetry preference. Null lets T3 Code use its saved preference.";
+      };
+
+      logging = {
+        level = mkOption {
+          type = types.nullOr (
+            types.enum [
+              "all"
+              "trace"
+              "debug"
+              "info"
+              "warn"
+              "error"
+              "fatal"
+              "none"
+            ]
+          );
+          default = null;
+          description = "Minimum server log level. Null keeps the upstream default.";
+        };
+
+        websocketEvents = mkOption {
+          type = types.nullOr types.bool;
+          default = null;
+          description = "Log outbound WebSocket events. Null keeps the upstream default.";
         };
       };
 
-      openFirewall = lib.mkOption {
-        type = lib.types.bool;
-        default = false;
-        description = "Open the server port in the NixOS firewall (physical/LAN interfaces; the tailnet interface is trusted already).";
-      };
+      tailscaleServe = {
+        enable = mkEnableOption "publishing T3 Code over Tailscale Serve HTTPS";
 
-      tailscaleHttpsPort = lib.mkOption {
-        type = lib.types.nullOr lib.types.port;
-        default = 443;
-        description = "Tailnet HTTPS port exposing T3. Null disables the mapping.";
+        port = mkOption {
+          type = portType;
+          default = 443;
+          example = 8443;
+          description = "Tailnet HTTPS port. The backend still listens on {option}`services.t3code.port`.";
+        };
       };
     };
 
-    services.tailscaleServe.extraMappings = lib.mkOption {
-      type = lib.types.listOf (
-        lib.types.submodule {
+    services.tailscaleServe.extraMappings = mkOption {
+      type = types.listOf (
+        types.submodule {
           options = {
-            httpsPort = lib.mkOption { type = lib.types.port; };
-            target = lib.mkOption {
-              type = lib.types.str;
+            httpsPort = mkOption {
+              type = portType;
+              description = "Tailnet HTTPS port for this mapping.";
+            };
+            target = mkOption {
+              type = types.nonEmptyStr;
               example = "http://127.0.0.1:8080";
+              description = "Target accepted by {command}`tailscale serve`.";
             };
           };
         }
       );
       default = [ ];
-      description = "Additional Tailscale Serve HTTPS mappings applied at boot (idempotent).";
+      description = "Additional foreground Tailscale HTTPS mappings, each serving the root path on its own port.";
     };
   };
 
-  config = lib.mkIf cfg.enable {
-    # Replaces `t3 service install` (which downloads an unpinned runtime
-    # into ~/.t3). State (pairings, providers) stays in baseDir/userdata.
-    # Do not run `t3 service install` / `t3 up`: its ~/.config unit would
-    # shadow this one. Any systemd knob not exposed above can still be set
-    # via `systemd.user.services.t3code.serviceConfig` from another module.
-    systemd.user.services.t3code = {
-      description = "T3 Code server (NixOS-managed)";
-      after = [ "network-online.target" ];
-      wants = [ "network-online.target" ];
-      wantedBy = [ "default.target" ];
-      serviceConfig =
-        let
-          args = [
-            "serve"
-            "--port ${toString cfg.port}"
-          ]
-          ++ lib.optional cfg.lan "--lan"
-          ++ lib.optional (cfg.mode != null) "--mode ${cfg.mode}"
-          ++ lib.optional (cfg.host != null) "--host ${cfg.host}"
-          ++ lib.optional (cfg.devUrl != null) "--dev-url ${cfg.devUrl}"
-          ++ lib.optional cfg.logWebsocketEvents "--log-websocket-events"
-          ++ cfg.extraArgs;
-        in
+  config = mkMerge [
+    (mkIf cfg.enable {
+      assertions = [
         {
-          Type = "simple";
-          WorkingDirectory = "%h";
-          ExecStart = "${cfg.package}/bin/t3 ${lib.concatStringsSep " " args}";
-          Environment = [
-            "T3CODE_HOME=${cfg.baseDir}"
-          ]
-          ++ lib.mapAttrsToList (n: v: "${n}=${v}") cfg.environment;
-          Restart = "always";
-          RestartSec = 5;
-          CPUWeight = 1000;
-          IOWeight = 1000;
-          MemoryLow = "1536M";
-          OOMScoreAdjust = 100;
-          StandardOutput = "append:${cfg.baseDir}/userdata/logs/boot-service.log";
-          StandardError = "append:${cfg.baseDir}/userdata/logs/boot-service.log";
-        };
-    };
-
-    networking.firewall.allowedTCPPorts = lib.mkIf cfg.openFirewall [ cfg.port ];
-
-    # nixpkgs has no declarative `tailscale serve` option, so a oneshot
-    # applies the mappings at boot. tailscaled persists them itself, so
-    # re-running is a no-op when nothing drifted.
-    systemd.services.tailscale-serve = {
-      description = "Apply declarative Tailscale Serve HTTPS mappings";
-      after = [
-        "tailscaled.service"
-        "network-online.target"
+          assertion = config.users.users.${cfg.user}.isNormalUser or false;
+          message = "services.t3code.user must name an existing normal NixOS user.";
+        }
+        {
+          assertion = !cfg.startAtBoot || (config.users.users.${cfg.user}.linger or false) == true;
+          message = "services.t3code.startAtBoot requires lingering for services.t3code.user.";
+        }
+        {
+          assertion = cfg.host == null || (cfg.host != "" && !lib.hasPrefix "[" cfg.host);
+          message = "services.t3code.host must be a non-empty hostname or IP address without brackets.";
+        }
       ];
-      wants = [ "network-online.target" ];
-      wantedBy = [ "multi-user.target" ];
-      serviceConfig = {
-        Type = "oneshot";
-        RemainAfterExit = true;
+
+      users.users = lib.optionalAttrs cfg.startAtBoot {
+        ${cfg.user}.linger = lib.mkDefault true;
       };
-      script =
-        let
-          mappings =
-            lib.optional (cfg.tailscaleHttpsPort != null) {
-              httpsPort = cfg.tailscaleHttpsPort;
-              target = "http://127.0.0.1:${toString cfg.port}";
-            }
-            ++ serveCfg.extraMappings;
-        in
-        ''
-          set -euo pipefail
-          for i in $(seq 1 30); do
-            if ${pkgs.tailscale}/bin/tailscale status >/dev/null 2>&1; then
-              break
-            fi
-            sleep 2
-          done
-          ${lib.concatMapStringsSep "\n" (
-            m: "${pkgs.tailscale}/bin/tailscale serve --https=${toString m.httpsPort} --bg ${m.target}"
-          ) mappings}
-        '';
-    };
-  };
+
+      systemd.user.services.t3code = {
+        description = "T3 Code server";
+        wantedBy = [ "default.target" ];
+        enableDefaultPath = false;
+        unitConfig = {
+          ConditionUser = cfg.user;
+          StartLimitIntervalSec = 300;
+          StartLimitBurst = 5;
+        };
+        environment = lib.mapAttrs (_: escapeSpecifiers) (
+          cfg.environment
+          // {
+            T3CODE_HOME = cfg.baseDir;
+            T3CODE_LAN = lib.boolToString cfg.lan;
+            T3CODE_TAILSCALE_SERVE = "false";
+          }
+          // lib.filterAttrs (_: value: value != null) {
+            T3CODE_LOG_LEVEL = lib.mapNullable lib.strings.toSentenceCase cfg.logging.level;
+            T3CODE_LOG_WS_EVENTS = lib.mapNullable lib.boolToString cfg.logging.websocketEvents;
+            T3CODE_TELEMETRY_ENABLED = lib.mapNullable lib.boolToString cfg.telemetry.enable;
+            T3CODE_AUTO_BOOTSTRAP_PROJECT_FROM_CWD = lib.mapNullable lib.boolToString cfg.autoBootstrapProject;
+            T3CODE_ENVIRONMENT_LABEL = cfg.environmentLabel;
+            T3CODE_TERMINAL_SHELL = cfg.terminalShell;
+            T3CODE_WORKFLOWS = cfg.workflowsPath;
+            T3CODE_DEV_ALLOWED_ORIGINS =
+              if cfg.devAllowedOrigins == [ ] then null else lib.concatStringsSep "," cfg.devAllowedOrigins;
+          }
+        );
+
+        serviceConfig = {
+          Type = "exec";
+          WorkingDirectory = escapeSpecifiers cfg.workingDirectory;
+          ExecStart = utils.escapeSystemdExecArgs startCommand;
+          EnvironmentFile = map escapeSpecifiers cfg.environmentFiles;
+          Restart = "always";
+          RestartSec = "5s";
+          KillMode = "mixed";
+          OOMPolicy = "continue";
+          CPUWeight = lib.mkDefault 1000;
+          IOWeight = lib.mkDefault 1000;
+          MemoryLow = lib.mkDefault "1536M";
+          OOMScoreAdjust = lib.mkDefault 100;
+        };
+      };
+
+      networking.firewall.allowedTCPPorts = lib.mkIf cfg.openFirewall [ cfg.port ];
+    })
+
+    (mkIf (mappings != [ ]) {
+      assertions = [
+        {
+          assertion = config.services.tailscale.enable;
+          message = "Tailscale Serve mappings require services.tailscale.enable.";
+        }
+        {
+          assertion = lib.allUnique (map (mapping: mapping.httpsPort) mappings);
+          message = "Each declarative Tailscale Serve HTTPS mapping must use a distinct port.";
+        }
+      ];
+
+      systemd.services = lib.listToAttrs (map serveUnit mappings);
+    })
+  ];
 }
