@@ -51,24 +51,15 @@
       HandleLidSwitchDocked = "ignore";
     };
 
-    # T3 fleet: declarative server. Port 443 belongs to cli-proxy-api, so
-    # T3 serves Tailnet HTTPS on 8443 instead. Tailscale-only: loopback
-    # bind + `tailscale serve` HTTPS. No raw LAN/tailnet :3773.
+    # Serve T3 Code over tailnet HTTPS on the default port.
     t3code = {
       enable = true;
       lan = false;
       host = "127.0.0.1";
-      tailscaleHttpsPort = 8443;
     };
     # Long-run hang trap (two silent hard hangs in one day after 10 stable
     # days): lockup panics + hardware watchdog + sar history + heartbeat.
     hang-debug.enable = true;
-    tailscaleServe.extraMappings = [
-      {
-        httpsPort = 443;
-        target = "http://127.0.0.1:8317";
-      }
-    ];
   };
 
   networking.hostName = hostname;

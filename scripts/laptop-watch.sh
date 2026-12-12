@@ -7,7 +7,7 @@ INTERVAL="${1:-60}"
 LIMIT="${2:-5}"
 HOST="nixos-laptop"
 LOG="/tmp/opencode/laptop-watch.log"
-HTTPS_URL="https://nixos-laptop.tail9be892.ts.net:8443/pair"
+HTTPS_URL="https://nixos-laptop.tail9be892.ts.net/pair"
 export PATH="/run/current-system/sw/bin:$PATH"
 mkdir -p "$(dirname "$LOG")"
 log() { printf '%s %s\n' "$(date -u +%FT%TZ)" "$1" >> "$LOG"; }

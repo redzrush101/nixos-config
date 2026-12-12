@@ -8,7 +8,6 @@
 {
   imports = [
     ./apps/ai.nix
-    ./apps/cliproxyapi.nix
     ./apps/desktop.nix
     ./desktop/xdg.nix
     ./git.nix

@@ -106,7 +106,7 @@ in
             httpsPort = lib.mkOption { type = lib.types.port; };
             target = lib.mkOption {
               type = lib.types.str;
-              example = "http://127.0.0.1:8317";
+              example = "http://127.0.0.1:8080";
             };
           };
         }
