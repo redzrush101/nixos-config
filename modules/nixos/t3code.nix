@@ -21,6 +21,44 @@ let
   portType = types.ints.between 1 65535;
   absolutePath = types.strMatching "/[^\n\r]*";
   escapeSpecifiers = lib.replaceStrings [ "%" ] [ "%%" ];
+  optionalOption =
+    type: description:
+    mkOption {
+      type = types.nullOr type;
+      default = null;
+      inherit description;
+    };
+  logLevelType = types.enum [
+    "all"
+    "trace"
+    "debug"
+    "info"
+    "warn"
+    "error"
+    "fatal"
+    "none"
+  ];
+  renderLevel = lib.mapNullable lib.strings.toSentenceCase;
+  renderBool = lib.mapNullable lib.boolToString;
+  renderInt = lib.mapNullable toString;
+
+  jsonFormat = pkgs.formats.json { };
+  policy = cfg.managedPolicy;
+  policyFile =
+    let
+      document = jsonFormat.generate "t3code-policy-input.json" (
+        {
+          schemaVersion = 1;
+          inherit (policy) organization settings limits;
+        }
+        // lib.optionalAttrs (policy.supportUrl != null) { inherit (policy) supportUrl; }
+      );
+    in
+    pkgs.runCommand "t3code-policy.json" { nativeBuildInputs = [ cfg.package ]; } ''
+      export HOME="$TMPDIR"
+      t3 policy check ${document}
+      cp ${document} "$out"
+    '';
   home = config.users.users.${cfg.user}.home or "/home/${cfg.user}";
   host = if cfg.host == null && !cfg.lan then "127.0.0.1" else cfg.host;
 
@@ -272,6 +310,16 @@ in
         description = "Display name for this T3 Code environment. Null lets the server derive its name.";
       };
 
+      environmentMachineKind = optionalOption (types.enum [
+        "server"
+        "cloud"
+        "linux"
+        "desktop"
+        "laptop"
+        "mac-mini"
+        "mac-studio"
+      ]) "Overrides the server's detected machine kind for display in clients.";
+
       autoBootstrapProject = mkOption {
         type = types.nullOr types.bool;
         default = null;
@@ -317,35 +365,119 @@ in
         description = "Runtime systemd environment files. Files must be readable by the service user.";
       };
 
-      telemetry.enable = mkOption {
-        type = types.nullOr types.bool;
-        default = null;
-        description = "Override the server telemetry preference. Null lets T3 Code use its saved preference.";
+      telemetry = {
+        enable = optionalOption types.bool "Override the product telemetry preference. Null uses the saved preference.";
+        ingestUrl = optionalOption types.nonEmptyStr ''
+          Product telemetry ingest URL. Set the corresponding `T3CODE_TELEMETRY_KEY` in an
+          environment file when changing collectors.
+        '';
+        flushBatchSize = optionalOption types.ints.positive "Maximum product telemetry events per send. Upstream default is 20.";
+        maxBufferedEvents = optionalOption types.ints.positive "Maximum queued product telemetry events. Upstream default is 1000.";
+      };
+
+      usageHostId = optionalOption types.nonEmptyStr ''
+        Override the stable host identifier used to group usage records. Null uses
+        T3 Code's persisted identifier.
+      '';
+
+      observability = {
+        enable = optionalOption types.bool ''
+          Enable or disable OpenTelemetry exporters. Null leaves the SDK setting to
+          the environment. Enabling still requires a collector endpoint.
+        '';
+        endpoint = optionalOption types.nonEmptyStr ''
+          Base OTLP HTTP collector URL for all three signals. The SDK appends
+          the signal paths, such as `/v1/traces`.
+        '';
+        tracesUrl = optionalOption types.nonEmptyStr "Full OTLP traces URL, including its signal path.";
+        metricsUrl = optionalOption types.nonEmptyStr "Full OTLP metrics URL, including its signal path.";
+        logsUrl = optionalOption types.nonEmptyStr "Full OTLP logs URL, including its signal path.";
+        protocol = optionalOption (types.enum [
+          "http/json"
+          "http/protobuf"
+        ]) "OTLP HTTP serialization protocol.";
+        exportIntervalMs = optionalOption types.ints.positive "OTLP export interval in milliseconds. Upstream default is 10000.";
       };
 
       logging = {
-        level = mkOption {
-          type = types.nullOr (
-            types.enum [
-              "all"
-              "trace"
-              "debug"
-              "info"
-              "warn"
-              "error"
-              "fatal"
-              "none"
-            ]
-          );
-          default = null;
-          description = "Minimum server log level. Null keeps the upstream default.";
-        };
+        level = optionalOption logLevelType "Minimum server log level. Null keeps the upstream default.";
+        websocketEvents = optionalOption types.bool "Log outbound WebSocket events. Null keeps the upstream default.";
 
-        websocketEvents = mkOption {
-          type = types.nullOr types.bool;
-          default = null;
-          description = "Log outbound WebSocket events. Null keeps the upstream default.";
+        trace = {
+          file = optionalOption absolutePath "Path to the local JSONL trace log. Null uses T3 Code's default file.";
+          minLevel = optionalOption logLevelType "Minimum level written to the local trace log. Upstream default is info.";
+          timing = optionalOption types.bool "Record timing spans in traces.";
+          maxBytes = optionalOption types.ints.positive "Rotate the trace file at this many bytes. Upstream default is 10 MiB.";
+          maxFiles = optionalOption types.ints.positive "Number of trace files to retain. Upstream default is 10.";
+          batchWindowMs = optionalOption types.ints.positive "Trace write batching window in milliseconds. Upstream default is 1000.";
         };
+      };
+
+      managedPolicy = mkOption {
+        default = null;
+        description = ''
+          Machine-wide T3 Code policy. When set, the selected package validates
+          the generated policy during the Nix build. The policy applies to all
+          T3 Code processes on this machine and is readable by local users.
+          Keep credentials in a runtime environment file or a T3 Code secret provider.
+        '';
+        type = types.nullOr (
+          types.submodule {
+            options = {
+              organization = mkOption {
+                type = types.nonEmptyStr;
+                description = "Organization or owner shown alongside managed settings in the client.";
+              };
+              supportUrl = optionalOption types.nonEmptyStr "Support URL shown to users of this policy.";
+              settings = mkOption {
+                default = { };
+                description = ''
+                  Defaults and locks keyed by an upstream server setting path.
+                  Use {command}`t3 policy settings` to discover paths and defaults.
+                '';
+                example = {
+                  defaultRuntimeMode.value = "approval-required";
+                  enableAgentBrowserAccess = {
+                    value = false;
+                    locked = true;
+                  };
+                };
+                type = types.attrsOf (
+                  types.submodule {
+                    options = {
+                      value = mkOption {
+                        inherit (jsonFormat) type;
+                        description = "JSON-compatible value for the selected T3 Code setting.";
+                      };
+                      locked = mkEnableOption "enforcing the value across users and project overrides";
+                    };
+                  }
+                );
+              };
+              limits = mkOption {
+                type = types.attrsOf jsonFormat.type;
+                default = { };
+                example = {
+                  maxRuntimeMode = "auto-accept-edits";
+                  clients = [
+                    "local-browser"
+                    "remote"
+                  ];
+                  providers.allowedDrivers = [
+                    "codex"
+                    "claudeAgent"
+                  ];
+                  updates.mode = "off";
+                };
+                description = ''
+                  Upstream policy limits for permissions, clients, providers,
+                  remote access, product telemetry, browser capabilities, and updates.
+                  Keys and values are validated by the selected T3 Code package.
+                '';
+              };
+            };
+          }
+        );
       };
 
       tailscaleServe = {
@@ -402,10 +534,15 @@ in
         ${cfg.user}.linger = lib.mkDefault true;
       };
 
+      environment.etc."t3code/policy.json" = mkIf (policy != null) {
+        source = policyFile;
+      };
+
       systemd.user.services.t3code = {
         description = "T3 Code server";
         wantedBy = [ "default.target" ];
         enableDefaultPath = false;
+        restartTriggers = lib.optional (policy != null) policyFile;
         unitConfig = {
           ConditionUser = cfg.user;
           StartLimitIntervalSec = 300;
@@ -419,11 +556,32 @@ in
             T3CODE_TAILSCALE_SERVE = "false";
           }
           // lib.filterAttrs (_: value: value != null) {
-            T3CODE_LOG_LEVEL = lib.mapNullable lib.strings.toSentenceCase cfg.logging.level;
-            T3CODE_LOG_WS_EVENTS = lib.mapNullable lib.boolToString cfg.logging.websocketEvents;
-            T3CODE_TELEMETRY_ENABLED = lib.mapNullable lib.boolToString cfg.telemetry.enable;
-            T3CODE_AUTO_BOOTSTRAP_PROJECT_FROM_CWD = lib.mapNullable lib.boolToString cfg.autoBootstrapProject;
+            T3CODE_LOG_LEVEL = renderLevel cfg.logging.level;
+            T3CODE_LOG_WS_EVENTS = renderBool cfg.logging.websocketEvents;
+            T3CODE_TRACE_FILE = cfg.logging.trace.file;
+            T3CODE_TRACE_MIN_LEVEL = renderLevel cfg.logging.trace.minLevel;
+            T3CODE_TRACE_TIMING_ENABLED = renderBool cfg.logging.trace.timing;
+            T3CODE_TRACE_MAX_BYTES = renderInt cfg.logging.trace.maxBytes;
+            T3CODE_TRACE_MAX_FILES = renderInt cfg.logging.trace.maxFiles;
+            T3CODE_TRACE_BATCH_WINDOW_MS = renderInt cfg.logging.trace.batchWindowMs;
+            T3CODE_TELEMETRY_ENABLED = renderBool cfg.telemetry.enable;
+            T3CODE_TELEMETRY_HOST = cfg.telemetry.ingestUrl;
+            T3CODE_TELEMETRY_FLUSH_BATCH_SIZE = renderInt cfg.telemetry.flushBatchSize;
+            T3CODE_TELEMETRY_MAX_BUFFERED_EVENTS = renderInt cfg.telemetry.maxBufferedEvents;
+            T3CODE_HOST_ID = cfg.usageHostId;
+            T3CODE_OTEL_SDK_DISABLED = lib.mapNullable (
+              enabled: lib.boolToString (!enabled)
+            ) cfg.observability.enable;
+            OTEL_EXPORTER_OTLP_ENDPOINT = cfg.observability.endpoint;
+            OTEL_EXPORTER_OTLP_PROTOCOL = cfg.observability.protocol;
+            T3CODE_OTLP_PROTOCOL = cfg.observability.protocol;
+            T3CODE_OTLP_TRACES_URL = cfg.observability.tracesUrl;
+            T3CODE_OTLP_METRICS_URL = cfg.observability.metricsUrl;
+            T3CODE_OTLP_LOGS_URL = cfg.observability.logsUrl;
+            T3CODE_OTLP_EXPORT_INTERVAL_MS = renderInt cfg.observability.exportIntervalMs;
+            T3CODE_AUTO_BOOTSTRAP_PROJECT_FROM_CWD = renderBool cfg.autoBootstrapProject;
             T3CODE_ENVIRONMENT_LABEL = cfg.environmentLabel;
+            T3CODE_ENVIRONMENT_MACHINE_KIND = cfg.environmentMachineKind;
             T3CODE_TERMINAL_SHELL = cfg.terminalShell;
             T3CODE_WORKFLOWS = cfg.workflowsPath;
             T3CODE_DEV_ALLOWED_ORIGINS =

@@ -71,6 +71,67 @@ journalctl --user -u t3code -f
 journalctl -u tailscale-serve-443
 ```
 
+### Server defaults and managed settings
+
+Run `t3 policy settings` to list the setting paths and defaults supported by
+your installed version. T3 Code 0.1.14 lists 112 paths, covering providers
+and model selection, agent permissions, projects and worktrees, Git and
+pull requests, background activity, usage history, speech, appearance, MCP,
+and workflows. Use the same names under `services.t3code.managedPolicy.settings`.
+
+```nix
+services.t3code.managedPolicy = {
+  organization = "Personal NixOS";
+  settings = {
+    defaultThreadEnvMode.value = "worktree";
+    branchNamePrefix.value = "t3";
+    "backgroundActivity.profile".value = "battery-saver";
+
+    enableAgentBrowserAccess = {
+      value = false;
+      locked = true;
+    };
+  };
+  limits = {
+    providers.allowedDrivers = [ "codex" "claudeAgent" ];
+    updates.mode = "off";
+  };
+};
+```
+
+By default a managed setting supplies a fallback for users who have no saved
+value. Set `locked = true` to enforce it across clients and project overrides.
+The build validates the policy with the configured T3 Code package and
+installs it at `/etc/t3code/policy.json`. T3 Code reads the policy at startup.
+Use `t3 policy show` to check the running server's policy. Keep credentials
+out of the policy, which is machine-wide and readable by local users.
+
+The upstream policy limits also cover client types, T3 Connect, a permissions
+ceiling, webhook tasks, telemetry, browser cookie import, preview tunneling,
+worktree layout commands, provider launch settings, and update channels. The
+[upstream policy guide](https://github.com/pingdotgg/t3code/blob/v0.1.14/docs/user/managed-policy.md)
+describes their exact values.
+
+### Logging, telemetry, and local customization
+
+| Option group | Additional options |
+| --- | --- |
+| `logging.trace` | `file`, `minLevel`, `timing`, `maxBytes`, `maxFiles`, `batchWindowMs` |
+| `observability` | `enable`, `endpoint`, `tracesUrl`, `metricsUrl`, `logsUrl`, `protocol`, `exportIntervalMs` |
+| `telemetry` | `enable`, `ingestUrl`, `flushBatchSize`, `maxBufferedEvents` |
+| Environment identity | `environmentLabel`, `environmentMachineKind`, `usageHostId` |
+
+Use the `observability.endpoint` base URL for all three OTLP signals or use
+full per-signal URLs. Set `T3CODE_OTLP_HEADERS` through `environmentFiles`
+when the collector requires credentials. Product telemetry has its own setting
+under `telemetry`.
+
+Repository configuration uses [`t3.json`](https://github.com/pingdotgg/t3code/blob/v0.1.14/docs/user/t3-json.md)
+for project actions, worktree setup and cleanup, ignored repositories, and
+sparse checkout. [Keybindings](https://github.com/pingdotgg/t3code/blob/v0.1.14/docs/user/keybindings.md)
+live under `userdata/keybindings.json` in the T3 Code base directory. Use
+`workflowsPath` to point the server at a different workflow definitions directory.
+
 ## Gaming
 
 Steam and Heroic use the same Nix-managed GE-Proton. On a fresh Steam
