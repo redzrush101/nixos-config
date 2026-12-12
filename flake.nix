@@ -79,24 +79,33 @@
         nixpkgs.lib.nixosSystem {
           inherit system;
           specialArgs = {
-            inherit hostname username enableGaming xkbLayout xkbVariant;
+            inherit
+              hostname
+              username
+              enableGaming
+              xkbLayout
+              xkbVariant
+              ;
             llmAgentsPackages = inputs.llm-agents.packages.${system};
           };
-          modules = commonModules ++ extraModules ++ [
-            {
-              home-manager = {
-                useGlobalPkgs = true;
-                useUserPackages = true;
-                backupFileExtension = "backup";
-                extraSpecialArgs = {
-                  inherit username enableGaming;
-                  llmAgentsPackages = inputs.llm-agents.packages.${system};
+          modules =
+            commonModules
+            ++ extraModules
+            ++ [
+              {
+                home-manager = {
+                  useGlobalPkgs = true;
+                  useUserPackages = true;
+                  backupFileExtension = "backup";
+                  extraSpecialArgs = {
+                    inherit username enableGaming;
+                    llmAgentsPackages = inputs.llm-agents.packages.${system};
+                  };
+                  users.${username} = import ./modules/home;
                 };
-                users.${username} = import ./modules/home;
-              };
-            }
-            ./hosts/${hostname}
-          ];
+              }
+              ./hosts/${hostname}
+            ];
         };
     in
     {

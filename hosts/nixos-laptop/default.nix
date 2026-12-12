@@ -42,31 +42,33 @@
     hybrid-sleep.enable = false;
   };
 
-  services.logind.settings.Login = {
-    HandleSuspendKey = "ignore";
-    HandleHibernateKey = "ignore";
-    HandleLidSwitch = "ignore";
-    HandleLidSwitchExternalPower = "ignore";
-    HandleLidSwitchDocked = "ignore";
+  services = {
+    logind.settings.Login = {
+      HandleSuspendKey = "ignore";
+      HandleHibernateKey = "ignore";
+      HandleLidSwitch = "ignore";
+      HandleLidSwitchExternalPower = "ignore";
+      HandleLidSwitchDocked = "ignore";
+    };
+
+    # T3 fleet: declarative server. Port 443 belongs to cli-proxy-api, so
+    # T3 serves Tailnet HTTPS on 8443 instead.
+    t3code = {
+      enable = true;
+      tailscaleHttpsPort = 8443;
+    };
+    # Long-run hang trap (two silent hard hangs in one day after 10 stable
+    # days): lockup panics + hardware watchdog + sar history + heartbeat.
+    hang-debug.enable = true;
+    tailscaleServe.extraMappings = [
+      {
+        httpsPort = 443;
+        target = "http://127.0.0.1:8317";
+      }
+    ];
   };
 
   networking.hostName = hostname;
-
-  # T3 fleet: declarative server. Port 443 belongs to cli-proxy-api, so
-  # T3 serves Tailnet HTTPS on 8443 instead.
-  services.t3code = {
-    enable = true;
-    tailscaleHttpsPort = 8443;
-  };
-  # Long-run hang trap (two silent hard hangs in one day after 10 stable
-  # days): lockup panics + hardware watchdog + sar history + heartbeat.
-  services.hang-debug.enable = true;
-  services.tailscaleServe.extraMappings = [
-    {
-      httpsPort = 443;
-      target = "http://127.0.0.1:8317";
-    }
-  ];
 
   system.stateVersion = "26.05";
 }

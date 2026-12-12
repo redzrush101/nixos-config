@@ -1,4 +1,11 @@
-{ config, lib, pkgs, username, llmAgentsPackages, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  username,
+  llmAgentsPackages,
+  ...
+}:
 
 let
   cfg = config.services.t3code;
@@ -122,24 +129,25 @@ in
       wantedBy = [ "default.target" ];
       serviceConfig =
         let
-          args =
-            [
-              "serve"
-              "--port ${toString cfg.port}"
-            ]
-            ++ lib.optional cfg.lan "--lan"
-            ++ lib.optional (cfg.mode != null) "--mode ${cfg.mode}"
-            ++ lib.optional (cfg.host != null) "--host ${cfg.host}"
-            ++ lib.optional (cfg.devUrl != null) "--dev-url ${cfg.devUrl}"
-            ++ lib.optional cfg.logWebsocketEvents "--log-websocket-events"
-            ++ cfg.extraArgs;
+          args = [
+            "serve"
+            "--port ${toString cfg.port}"
+          ]
+          ++ lib.optional cfg.lan "--lan"
+          ++ lib.optional (cfg.mode != null) "--mode ${cfg.mode}"
+          ++ lib.optional (cfg.host != null) "--host ${cfg.host}"
+          ++ lib.optional (cfg.devUrl != null) "--dev-url ${cfg.devUrl}"
+          ++ lib.optional cfg.logWebsocketEvents "--log-websocket-events"
+          ++ cfg.extraArgs;
         in
         {
           Type = "simple";
           WorkingDirectory = "%h";
           ExecStart = "${cfg.package}/bin/t3 ${lib.concatStringsSep " " args}";
-          Environment = [ "T3CODE_HOME=${cfg.baseDir}" ]
-            ++ lib.mapAttrsToList (n: v: "${n}=${v}") cfg.environment;
+          Environment = [
+            "T3CODE_HOME=${cfg.baseDir}"
+          ]
+          ++ lib.mapAttrsToList (n: v: "${n}=${v}") cfg.environment;
           Restart = "always";
           RestartSec = 5;
           CPUWeight = 1000;

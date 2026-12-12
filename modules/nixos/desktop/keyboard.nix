@@ -1,4 +1,8 @@
-{ xkbLayout ? "us", xkbVariant ? "intl", ... }:
+{
+  xkbLayout ? "us",
+  xkbVariant ? "intl",
+  ...
+}:
 
 let
   layout = xkbLayout;

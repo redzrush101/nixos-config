@@ -36,8 +36,7 @@ let
 
     server = {
       server-id = cfg.serverId;
-      host = cfg.host;
-      port = cfg.port;
+      inherit (cfg) host port;
       max-request-body-bytes = 0;
       response-compression = {
         enabled = true;
